@@ -9,7 +9,8 @@ const MAX_DT = 0.1;
 function movePlayer(state, stage, { dx, dz }, dt) {
   const length = Math.hypot(dx, dz);
   if (!length) return;
-  const scale = (stage.speed * dt) / Math.max(1, length);
+  const speed = state.owned.includes('shoes') ? stage.fastSpeed : stage.speed;
+  const scale = (speed * dt) / Math.max(1, length);
   const { bounds } = stage;
   const p = state.player;
   p.x = clamp(p.x + dx * scale, bounds.minX, bounds.maxX);

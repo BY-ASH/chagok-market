@@ -1,56 +1,82 @@
-import { carryLimit, groupOf, has, inZone } from './stations.js';
+import { canHold, carryLimit, groupOf, has, inZone } from './stations.js';
 import { available, remaining } from './shop.js';
+
+const stockOf = (state, group) => state.stations.counter.in.filter((item) => groupOf(item) === group).length;
+
+const boxShort = (state) => {
+  const front = state.customers[0];
+  if (!has(state, 'packer') || front?.want !== 'box') return false;
+  const { packer } = state.stations;
+  return stockOf(state, 'box') + packer.out.length + packer.in.length < front.qty;
+};
+
+// 들고 있는 것 하나를 놓을 칸. 놓을 데가 없으면 null
+function dropFor(state, stage, item) {
+  const { stations } = state;
+  const places = stage.stations;
+  const max = stage.limits.pile;
+  const into = (pile, zone) => (pile.length < max ? zone : null);
+  if (item === 'fish') return into(stations.cutter.in, places.cutter.in);
+  if (item === 'wood') return state.wood < max ? places.oven.wood : null;
+  if (item === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
+  if (item === 'cut' || item === 'sea') return into(stations.oven.in, places.oven.in);
+  if (groupOf(item) === 'grill' && boxShort(state) && stations.packer.in.length < max) return places.packer.in;
+  return stockOf(state, groupOf(item)) < max ? places.counter.zone : null;
+}
 
 // 안내 화살표가 가리킬 칸
 export function nextHint(state, stage) {
   const { player, stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
-  const [held] = player.carry;
-  const room = player.carry.length < carryLimit(state);
+  const limit = carryLimit(state, stage);
   const front = state.customers[0];
-  const stock = (group) => stations.counter.in.filter((item) => groupOf(item) === group).length;
-  const boxWanted = has(state, 'packer') && front?.want === 'box' && !stock('box')
-    && !stations.packer.out.length && stations.packer.in.length < front.qty;
 
   // 살 수 있으면 사러 간다
   const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
   if (goal && state.money >= remaining(state, goal)) return goal.zone;
 
-  // 담는 중이면 가득 찰 때까지 머문다
-  if (held && room) {
+  if (player.carry.length) {
+    // 담는 중이면 가득 찰 때까지 머문다
     const sources = [
-      [held === 'fish', places.fishing.zone],
-      [held === 'wood' && has(state, 'wood'), places.tree.zone],
-      [stations.cutter.out[0] === held, places.cutter.out],
-      [stations.season.out[0] === held, places.season.out],
-      [stations.oven.out.length && groupOf(stations.oven.out[0]) === groupOf(held), places.oven.out],
-      [stations.packer.out.length && groupOf(stations.packer.out[0]) === groupOf(held), places.packer.out],
+      ['fish', places.fishing.zone, true],
+      ['wood', places.tree.zone, has(state, 'wood')],
+      [stations.cutter.out[0], places.cutter.out],
+      [stations.season.out[0], places.season.out],
+      [stations.oven.out[0], places.oven.out],
+      [stations.packer.out[0], places.packer.out],
     ];
-    const here = sources.find(([more, zone]) => more && inZone(player, zone));
+    const here = sources.find(([item, zone, open = !!item]) => open && player.carry.includes(item) && inZone(player, zone) && canHold(player.carry, item, limit));
     if (here) return here[1];
-  }
-
-  if (held) {
-    const trash = places.trash.zone;
-    const into = (pile, zone) => (pile.length < max ? zone : trash);
-    if (held === 'fish') return into(stations.cutter.in, places.cutter.in);
-    if (held === 'wood') return state.wood < max ? places.oven.wood : trash;
-    if (held === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
-    if (held === 'cut' || held === 'sea') return into(stations.oven.in, places.oven.in);
-    if (groupOf(held) === 'grill' && boxWanted) return into(stations.packer.in, places.packer.in);
-    return stock(groupOf(held)) < max ? places.counter.zone : trash;
+    for (const item of new Set(player.carry)) {
+      const zone = dropFor(state, stage, item);
+      if (zone) return zone;
+    }
+    return places.trash.zone;
   }
 
   const clerk = has(state, 'clerk');
-  if (!clerk && front && stock(front.want)) return places.counter.zone;
-  if (state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 50)) return places.cash.zone;
-  if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 2) return places.tree.zone;
-  if (stations.packer.out.length) return places.packer.out;
-  if (stations.oven.out.length && (boxWanted || stock('grill') < max)) return places.oven.out;
+  if (!clerk && front && stockOf(state, front.want)) return places.counter.zone;
+  if (!clerk && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
+  if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
+  if (stations.packer.out.length && stockOf(state, 'box') < max) return places.packer.out;
+  if (stations.oven.out.length && (boxShort(state) || stockOf(state, 'grill') < max)) return places.oven.out;
   if (stations.season.out.length && !has(state, 'belt2') && stations.oven.in.length < max) return places.season.out;
-  if (stations.cutter.out.length && !has(state, 'belt1')) return places.cutter.out;
-  if (state.cash) return places.cash.zone;
+  if (stations.cutter.out.length && !has(state, 'belt1') && stations.oven.in.length < max) return places.cutter.out;
+  if (!clerk && state.cash) return places.cash.zone;
   if (stations.cutter.in.length < max) return places.fishing.zone;
   return places.counter.zone;
+}
+
+// 처음 시작한 사람을 위한 짧은 안내
+export function tip(state) {
+  if (state.owned.length || state.stats.sold >= 10) return '';
+  const held = state.player.carry[0];
+  if (held === 'fish') return '손질대 [넣기]에 생선을 내려놓아요';
+  if (held === 'cut') return '화덕 [굽기]에 넣어요';
+  if (held) return '판매대로 가져가요';
+  if (state.cash) return '쌓인 돈을 밟아서 주워요';
+  if (state.stations.oven.out.length) return '다 구워졌어요! [받기]';
+  if (state.stations.cutter.out.length) return '손질 생선을 [받기]';
+  return '화면을 끌어 낚시터로 가요';
 }

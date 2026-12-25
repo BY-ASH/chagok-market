@@ -1,29 +1,6 @@
 const EPS = 1e-9;
 
-export const groupOf = (item) =>
-  item === 'seagrill' ? 'grill' : item === 'seabox' ? 'box' : item;
-
-export const carryLimit = (state) => (state.owned.includes('carry') ? 6 : 3);
-
-export const inZone = (who, zone) => Math.hypot(who.x - zone.x, who.z - zone.z) <= zone.r;
-
-// 등의 맨 위 물건을 더미로 옮긴다. 자리는 max개 (perGroup이면 종류 묶음마다 max개)
-export function give(carry, pile, accepts, max, perGroup = false) {
-  const item = carry.at(-1);
-  if (!item || !accepts.includes(item)) return false;
-  const used = perGroup ? pile.filter((other) => groupOf(other) === groupOf(item)).length : pile.length;
-  if (used >= max) return false;
-  pile.push(carry.pop());
-  return true;
-}
-
-export function take(carry, pile, limit) {
-  const item = pile[0];
-  if (!item || carry.length >= limit) return false;
-  if (carry.length && groupOf(carry[0]) !== groupOf(item)) return false;
-  carry.push(pile.shift());
-  return true;
-}
+export const groupOf = (item) => (item === 'seagrill' ? 'grill' : item === 'seabox' ? 'box' : item);
 
 export const MACHINES = [
   { id: 'cutter', time: 'cut', makes: { fish: 'cut' } },
@@ -32,9 +9,17 @@ export const MACHINES = [
   { id: 'packer', needs: 'packer', time: 'pack', makes: { grill: 'box', seagrill: 'seabox' } },
 ];
 export const SELLABLE = ['grill', 'seagrill', 'box', 'seabox'];
+const FISH_PER_WOOD = 10;
 
 export const has = (state, id) => state.owned.includes(id);
 const bigFire = (state) => has(state, 'wood') && state.wood > 0;
+
+export const carryLimit = (state, stage) => {
+  const tiers = stage?.limits.carry ?? [10, 20, 35, 50];
+  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length];
+};
+
+export const catchCount = (state) => (has(state, 'spear') ? 5 : 1);
 
 export function machineTime(state, stage, { id, time }) {
   let seconds = stage.times[time];
@@ -43,47 +28,86 @@ export function machineTime(state, stage, { id, time }) {
   return seconds;
 }
 
-export const catchCount = (state) => (has(state, 'spear') ? 2 : 1);
+export const inZone = (who, zone) => Math.hypot(who.x - zone.x, who.z - zone.z) <= zone.r;
+
+// 1개당 interval초가 걸리는 일을 지난 시간만큼 한다. 할 일이 없으면 다음 것은 바로 한다
+export function repeat(timer, dt, interval, work) {
+  let t = timer + dt;
+  while (t >= interval - EPS) {
+    if (!work()) return interval;
+    t -= interval;
+  }
+  return t;
+}
+
+// 등에는 두 종류까지
+export function canHold(carry, item, limit) {
+  if (carry.length >= limit) return false;
+  const groups = new Set(carry.map(groupOf));
+  return groups.has(groupOf(item)) || groups.size < 2;
+}
+
+// 받는 종류 중 맨 위의 것을 더미로 옮긴다. 자리는 max개 (perGroup이면 종류 묶음마다 max개)
+export function give(carry, pile, accepts, max, perGroup = false) {
+  for (let i = carry.length - 1; i >= 0; i--) {
+    const item = carry[i];
+    if (!accepts.includes(item)) continue;
+    const used = perGroup ? pile.filter((other) => groupOf(other) === groupOf(item)).length : pile.length;
+    if (used >= max) continue;
+    carry.splice(i, 1);
+    pile.push(item);
+    return true;
+  }
+  return false;
+}
+
+export function take(carry, pile, limit) {
+  if (!pile.length || !canHold(carry, pile[0], limit)) return false;
+  carry.push(pile.shift());
+  return true;
+}
 
 function runMachines(state, stage, dt) {
   for (const spec of MACHINES) {
     const { id, needs, makes } = spec;
     if (needs && !has(state, needs)) continue;
     const machine = state.stations[id];
-    if (!machine.in.length || machine.out.length >= stage.limits.pile) { machine.timer = 0; continue; }
+    const busy = () => machine.in.length && machine.out.length < stage.limits.pile;
+    if (!busy()) { machine.timer = 0; continue; }
     machine.timer += dt;
-    if (machine.timer >= machineTime(state, stage, spec) - EPS) {
-      machine.timer = 0;
+    while (busy() && machine.timer >= machineTime(state, stage, spec) - EPS) {
+      machine.timer -= machineTime(state, stage, spec);
       machine.out.push(makes[machine.in.shift()]);
-      // 큰 화덕은 생선 3마리에 장작 1개를 쓴다
-      if (id === 'oven' && bigFire(state) && ++state.burned >= 3) { state.burned = 0; state.wood -= 1; }
+      // 큰 화덕은 생선 10마리에 장작 1개를 쓴다
+      if (id === 'oven' && bigFire(state) && ++state.burned >= FISH_PER_WOOD) { state.burned = 0; state.wood -= 1; }
     }
   }
 }
 
-// 플레이어가 서 있는 칸에서 일 하나를 한다. 한 일이 없으면 null
-function playerAction(state, stage) {
+// 플레이어가 서 있는 칸에서 할 일: { event, work() } 또는 null
+function playerTask(state, stage) {
   const { player, stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
-  if (has(state, 'wood')) {
-    if (inZone(player, places.tree.zone)) return null; // 벌목은 gather에서
-    if (inZone(player, places.oven.wood)) {
-      if (player.carry.at(-1) !== 'wood' || state.wood >= max) return null;
-      player.carry.pop();
+  const limit = carryLimit(state, stage);
+  const put = (work) => ({ event: 'put', work });
+
+  if (has(state, 'wood') && inZone(player, places.oven.wood)) {
+    return put(() => {
+      const i = player.carry.lastIndexOf('wood');
+      if (i < 0 || state.wood >= max) return false;
+      player.carry.splice(i, 1);
       state.wood += 1;
-      return 'put';
-    }
+      return true;
+    });
   }
   for (const { id, needs, makes } of MACHINES) {
     if (needs && !has(state, needs)) continue;
-    if (inZone(player, places[id].in)) return give(player.carry, stations[id].in, Object.keys(makes), max) ? 'put' : null;
-    if (inZone(player, places[id].out)) return take(player.carry, stations[id].out, carryLimit(state)) ? 'take' : null;
+    if (inZone(player, places[id].in)) return put(() => give(player.carry, stations[id].in, Object.keys(makes), max));
+    if (inZone(player, places[id].out)) return { event: 'take', work: () => take(player.carry, stations[id].out, limit) };
   }
-  if (inZone(player, places.counter.zone)) {
-    return give(player.carry, stations.counter.in, SELLABLE, max, true) ? 'put' : null;
-  }
-  if (inZone(player, places.trash.zone)) return player.carry.pop() ? 'put' : null;
+  if (inZone(player, places.counter.zone)) return put(() => give(player.carry, stations.counter.in, SELLABLE, max, true));
+  if (inZone(player, places.trash.zone)) return put(() => player.carry.pop() !== undefined);
   return null;
 }
 
@@ -91,26 +115,29 @@ function playerAction(state, stage) {
 function gather(state, stage, dt, events, { station, item, time, count }) {
   const { player } = state;
   const spot = state.stations[station];
-  const limit = carryLimit(state);
-  const open = player.carry.length < limit && player.carry.every((held) => held === item);
-  if (!inZone(player, stage.stations[station].zone) || !open) { spot.timer = 0; return; }
+  const limit = carryLimit(state, stage);
+  if (!inZone(player, stage.stations[station].zone) || !canHold(player.carry, item, limit)) { spot.timer = 0; return; }
   spot.timer += dt;
-  if (spot.timer >= stage.times[time] - EPS) {
-    spot.timer = 0;
-    for (let i = 0; i < count && player.carry.length < limit; i++) player.carry.push(item);
+  while (spot.timer >= stage.times[time] - EPS) {
+    spot.timer -= stage.times[time];
+    for (let i = 0; i < count && canHold(player.carry, item, limit); i++) player.carry.push(item);
     events.push('catch');
   }
 }
 
 export function updateStations(state, stage, dt, events) {
   const { player } = state;
-  player.timer += dt;
-  if (player.timer >= stage.times.transfer - EPS) {
-    const event = playerAction(state, stage);
-    if (event) { player.timer = 0; events.push(event); }
-    else player.timer = stage.times.transfer;
+  const task = playerTask(state, stage);
+  if (task) {
+    player.timer = repeat(player.timer, dt, stage.times.transfer, () => {
+      if (!task.work()) return false;
+      events.push(task.event);
+      return true;
+    });
+  } else {
+    player.timer = stage.times.transfer;
   }
   gather(state, stage, dt, events, { station: 'fishing', item: 'fish', time: 'catch', count: catchCount(state) });
-  if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 1 });
+  if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 2 });
   runMachines(state, stage, dt);
 }

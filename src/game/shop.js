@@ -21,6 +21,6 @@ export function updateShop(state, stage, dt, events) {
   if (remaining(state, item) > 0) return;
   delete state.paid[item.id];
   state.owned.push(item.id);
-  events.push('buy');
+  events.push(`buy:${item.id}`);
   if (item.id === 'sign') { state.done = true; events.push('done'); }
 }

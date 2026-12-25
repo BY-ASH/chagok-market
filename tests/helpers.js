@@ -5,7 +5,11 @@ import { step } from '../src/game/step.js';
 
 export { STAGE, step };
 export const newGame = () => createState(STAGE, 1);
+export const withOwned = (...ids) => { const s = newGame(); s.owned.push(...ids); return s; };
 export const at = (state, zone) => { state.player.x = zone.x; state.player.z = zone.z; };
+export const many = (item, n) => Array(n).fill(item);
+export const order = (want, qty, vip = false) => ({ id: 1, want, qty, vip, look: 0 });
+export const spot = (id) => STAGE.shop.find((i) => i.id === id).zone;
 export function run(state, seconds, input = { dx: 0, dz: 0 }) {
   const events = [];
   for (let i = 0; i < Math.round(seconds * 10); i++) events.push(...step(state, STAGE, input, 0.1));

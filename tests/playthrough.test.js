@@ -16,7 +16,7 @@ for (const seed of [1, 7, 99]) {
       step(s, STAGE, far ? { dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) } : { dx: 0, dz: 0 }, 0.1);
       seconds += 0.1;
     }
-    t.diagnostic(`${(seconds / 60).toFixed(1)}분, 판매 ${s.stats.sold}, 구매 ${s.owned.length}/14 ${s.owned.at(-1)}, 돈 ${s.money}+${s.cash}`);
-    assert.ok(s.done, `멈춤: ${s.owned.length}개, 들고 있음 ${s.player.carry}, 손님 ${JSON.stringify(s.customers[0])}`);
+    t.diagnostic(`${(seconds / 60).toFixed(1)}분, 판매 ${s.stats.sold}, 구매 ${s.owned.length}/18 ${s.owned.at(-1)}, 돈 ${s.money}+${s.cash}`);
+    assert.ok(s.done && seconds > 8 * 60, `멈춤: ${s.owned.length}개, 들고 있음 ${s.player.carry}, 손님 ${JSON.stringify(s.customers[0])}`);
   });
 }
