@@ -163,7 +163,11 @@ function waiter(state, stage, worker, dt, events) {
   const spare = worker.carry.find((item) => !guest || groupOf(item) !== guest.want);
   if (spare) {
     const id = counterOf(groupOf(spare));
-    if (walk(worker, stage.stations[id].out, stats, dt)) state.stations[id].in.push(worker.carry.splice(worker.carry.indexOf(spare), 1)[0]);
+    if (walk(worker, stage.stations[id].out, stats, dt)) {
+      // 배식대가 꽉 찼으면 버린다
+      const [item] = worker.carry.splice(worker.carry.indexOf(spare), 1);
+      if (state.stations[id].in.length < stage.limits.pile) state.stations[id].in.push(item);
+    }
     return;
   }
   if (!guest) { walk(worker, stage.stations.counter.out, stats, dt); return; }

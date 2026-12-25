@@ -70,7 +70,7 @@ export function deserialize(text, stage) {
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
       && Array.isArray(d.owned) && pile(d.carry, ITEMS, carried)
-      && pile(d.stations.counter.in, SELLABLE, max * 2) && pile(d.stations.boxCounter?.in ?? [], BOXES, max)
+      && pile(d.stations.counter.in, SELLABLE, max * 2) && pile(d.stations.boxCounter?.in ?? [], BOXES, max * 2)
       && PILES.every((id) => pile(d.stations[id].in, ACCEPTS[id], max) && pile(d.stations[id].out, MAKES[id], max))
       && Array.isArray(d.customers) && seats(d, stage) && (Boolean(stage.tables) || ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
         && d.customers.filter((c) => c.want === want && c.finale).length <= 1))

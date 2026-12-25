@@ -4,6 +4,7 @@ import { STAGE as fish, withOwned, many, order } from './helpers.js';
 import { STAGE as meat } from '../src/data/stage-meat.js';
 import { createState } from '../src/game/state.js';
 import { step } from '../src/game/step.js';
+import { serialize, deserialize } from '../src/game/save.js';
 
 const wait = (s, stage, seconds) => { for (let i = 0; i < seconds * 10; i++) step(s, stage, { dx: 0, dz: 0 }, 0.1); };
 const diner = (seat, want, qty) => ({ id: seat + 1, seat, want, qty, vip: false, look: 0 });
@@ -53,4 +54,24 @@ test('벨트가 없을 때 운반원도 도시락이 충분하면 포장대로 �
   s.stations.oven.out = many('grill', 30);
   wait(s, meat, 15);
   assert.equal(s.stations.packer.in.length + s.stations.packer.out.length, 0);
+});
+
+test('서빙 직원이 돌려놓아도 배식대는 60개를 넘지 않는다', () => {
+  const s = restaurant('clerk', 'sign');
+  s.stations.boxCounter.in = many('box', 60);
+  wait(s, meat, 0.1);
+  const waiter = s.workers.find((w) => w.hire === 'clerk');
+  waiter.carry = ['box', 'box', 'box'];
+  wait(s, meat, 8);
+  assert.equal(s.stations.boxCounter.in.length, 60);
+  assert.deepEqual(waiter.carry, []);
+});
+
+test('넘친 채 저장된 것도 잘라서 읽는다 (가게를 잃지 않는다)', () => {
+  const s = restaurant('clerk');
+  s.money = 500;
+  s.stations.boxCounter.in = many('box', 71); s.stations.counter.in = many('grill', 75);
+  const r = deserialize(serialize(s, meat), meat);
+  assert.ok(r, '저장을 읽는다');
+  assert.deepEqual([r.money, r.stations.boxCounter.in.length, r.stations.counter.in.length], [500, 60, 60]);
 });
