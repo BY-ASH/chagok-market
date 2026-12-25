@@ -97,6 +97,21 @@ export function pine() {
   return g;
 }
 
+function roundTree() {
+  const g = new THREE.Group();
+  part(g, 'tube', 0x7a543a, [0.32, 1, 0.32], [0, 0.5, 0]);
+  for (const [x, y, z, w] of [[0, 1.5, 0, 1.6], [-0.5, 1.2, 0.2, 1], [0.55, 1.25, -0.1, 1.05]]) part(g, 'ball', 0x5c9e4a, [w, w * 0.85, w], [x, y, z]);
+  for (const [x, y, z] of [[0.4, 1.8, 0.5], [-0.5, 1.5, 0.6], [0.1, 1.3, 0.75]]) part(g, 'bead', 0xe8574d, [0.18, 0.18, 0.18], [x, y, z]);
+  return g;
+}
+
+function hay() {
+  const g = new THREE.Group();
+  part(g, 'tube', 0xe0b23c, [1, 0.8, 1], [0, 0.45, 0]).rotation.z = Math.PI / 2;
+  for (const x of [-0.2, 0.2]) part(g, 'torus', 0xb98a2a, [1.02, 1.02, 0.6], [x, 0.45, 0]).rotation.y = Math.PI / 2;
+  return g;
+}
+
 function snowman() {
   const g = new THREE.Group();
   part(g, 'ball', 0xffffff, [0.95, 0.85, 0.95], [0, 0.4, 0]);
@@ -205,14 +220,14 @@ function lodge(scene) {
 }
 
 // 이전 가게의 마당: 바닥, 울타리, 간판. open은 터놓는 쪽(+1 또는 -1)
-export function createYard(parent, title, style = {}, open = 1) {
-  floor(parent, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.008, style.floor);
+export function createYard(parent, title, style = {}, open = 1, deep = 0) {
+  floor(parent, canvasTexture(512, planks, 3, 4.5), 16, 24 + deep, 0, -0.5 - deep / 2, -0.008, style.floor);
   const deco = new THREE.Group();
-  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6);
-  for (let z = -12.05; z <= 11.5; z += 0.55) at(deco, post(style.fence), -open * 8.05, z);
+  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6 - deep);
+  for (let z = -12.05 - deep; z <= 11.5; z += 0.55) at(deco, post(style.fence), -open * 8.05, z);
   parent.add(solid(deco));
   const sign = signboard(title, style.sign);
-  sign.position.set(0, 0, -12.9);
+  sign.position.set(0, 0, -12.9 - deep);
   parent.add(sign);
 }
 
@@ -230,39 +245,95 @@ export function createWalk(scene, stroll, style = {}) {
   scene.add(solid(deco));
 }
 
-export function createScenery(scene, water = -1, style = {}, theme = {}, stroll = null) {
+// 동굴: 바위 벽과 석순, 빛나는 수정
+function cave(scene) {
+  floor(scene, canvasTexture(256, (c, n) => {
+    const random = seeded(5);
+    c.fillStyle = '#6d6478';
+    c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 90; i++) {
+      c.fillStyle = `rgba(${random() < 0.5 ? '40,34,52' : '150,140,165'},.35)`;
+      c.beginPath();
+      c.ellipse(random() * n, random() * n, 4 + random() * 16, 3 + random() * 9, random() * 3, 0, 7);
+      c.fill();
+    }
+  }, 4, 6), 16, 28, 0, -2.5, -0.004);
+  const g = new THREE.Group();
+  const random = seeded(9);
+  for (let z = -16; z <= 10; z += 1.7) for (const x of [-9.6, 9.6]) {
+    const s = 1.4 + random() * 1.6;
+    part(g, 'bead', 0x55495f, [s, s * 1.4, s], [x + random() - 0.5, s * 0.4, z]);
+    if (random() < 0.3) part(g, 'cone', [0xe8434f, 0x3f86e8, 0x35b866][Math.floor(random() * 3)], [0.35, 1, 0.35], [x * 0.9, 0.5, z + 0.6]);
+  }
+  for (let x = -9; x <= 9; x += 1.6) { const s = 1.6 + random() * 1.8; part(g, 'bead', 0x4c4256, [s, s * 1.5, s], [x, s * 0.4, -17.6 - random()]); }
+  scene.add(solid(g));
+}
+
+// 언덕: 풀밭과 꽃, 먼 풍차 언덕
+function hill(scene) {
+  floor(scene, canvasTexture(256, (c, n) => {
+    const random = seeded(13);
+    c.fillStyle = '#8fc16a';
+    c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 220; i++) {
+      c.fillStyle = ['#7ab357', '#a3d17c', '#f7f0a0', '#f3a8c0'][Math.floor(random() * random() * 4)];
+      c.beginPath();
+      c.arc(random() * n, random() * n, 1 + random() * 3, 0, 7);
+      c.fill();
+    }
+  }, 14, 14), 90, 90, 0, 0, -0.025);
+  const g = new THREE.Group();
+  for (const [x, z, s] of [[-14, -18, 1.5], [-3, -22, 2.1], [10, -20, 1.7], [17, -13, 1.1]]) part(g, 'ball', 0x79b35a, [9 * s, 4 * s, 7 * s], [x, 0, z]);
+  scene.add(solid(g));
+}
+
+export function createScenery(scene, water = -1, style = {}, theme = {}, stroll = null, bounds = null) {
   const door = stroll ? Math.sign(stroll.door.x) : 0;
   const blocked = (x) => door !== 0 && x * door > 8.5; // 문밖에는 꾸밈을 두지 않는다
-  floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03);
-  floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01, style.floor);
+  // 마당이 뒤로 더 깊으면 그만큼 늘린다
+  const deep = Math.max(0, -11 - (bounds?.minZ ?? -11));
+  floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03, theme.scene === 'cave' ? 0x6a5f78 : 0xffffff);
+  floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24 + deep, 0, -0.5 - deep / 2, -0.01, style.floor);
 
   const deco = new THREE.Group();
-  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6);
-  for (let z = -12.05; z <= 11.5; z += 0.55) {
+  const back = -12.6 - deep;
+  const winter = !['cave', 'hill'].includes(theme.scene); // 눈 꾸밈은 눈 오는 가게만
+  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, back);
+  for (let z = back + 0.55; z <= 11.5; z += 0.55) {
     for (const side of [-water, water]) {
-      if (side === water && z >= -10.8 && z <= -5.2) continue; // 낚시터 자리
+      if (winter && side === water && z >= -10.8 && z <= -5.2) continue; // 낚시터 자리
       if (side === door && Math.abs(z - stroll.door.z) < 1) continue; // 옆문
       at(deco, post(style.fence), side * 8.05, z);
     }
   }
-  [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
-    .forEach(([x, z], i) => { if (!blocked(x)) at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i); });
-  if (!blocked(-9.3)) at(deco, snowman(), -9.3, 6, 1.2, 1.1);
-  if (!blocked(9.2)) at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
-  [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, barrel(), x, z, 1, i); });
-  [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, crate(), x, z, 1, i * 0.7); });
-  [[-9, -11], [9, 9.5], [-8.9, 2], [5, -13.4], [-6, -13.2], [8.9, -5], [-9.4, 11], [3, 12.8], [-2.5, 13]]
-    .forEach(([x, z], i) => { if (!blocked(x)) at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i); });
-  at(deco, cabin(), 6.6, -14.4, 1, -0.15);
-  if (!blocked(-10.8)) at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
+  if (winter) {
+    [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i); });
+    if (!blocked(-9.3)) at(deco, snowman(), -9.3, 6, 1.2, 1.1);
+    if (!blocked(9.2)) at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
+    [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, barrel(), x, z, 1, i); });
+    [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, crate(), x, z, 1, i * 0.7); });
+    [[-9, -11], [9, 9.5], [-8.9, 2], [5, -13.4], [-6, -13.2], [8.9, -5], [-9.4, 11], [3, 12.8], [-2.5, 13]]
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i); });
+    if (!deep) at(deco, cabin(), 6.6, -14.4, 1, -0.15);
+    if (!blocked(-10.8)) at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
+  }
+  // 언덕: 둥근 과일나무와 건초
+  if (theme.scene === 'hill') {
+    [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [8, -14], [10.5, -10], [10.4, -3], [10.6, 6], [-10.6, -1.5], [-10.4, 6], [-6, 13.5], [6, 13.8]]
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, roundTree(), x, z, 0.9 + (i % 3) * 0.2, i); });
+    [[9.2, -5.5], [9.6, 2.5], [-9.4, 1.5], [-9.2, -10]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, hay(), x, z, 1, i * 0.8); });
+  }
   const still = new THREE.Mesh(merge(deco), painted);
   still.castShadow = still.receiveShadow = true;
   scene.add(still);
 
   if (theme.scene === 'lodge') lodge(scene);
+  if (theme.scene === 'cave') cave(scene);
+  if (theme.scene === 'hill') hill(scene);
 
   const sign = signboard(theme.title ?? '차곡상회', style.sign);
-  sign.position.set(0, 0, -12.9);
+  sign.position.set(0, 0, back - 0.3);
   scene.add(sign);
 
   // 마당 위를 가로지르는 전등 줄 (뒤쪽 울타리)
@@ -270,7 +341,7 @@ export function createScenery(scene, water = -1, style = {}, theme = {}, stroll 
   const colors = [0xffd35a, 0xff7a6b, 0x6bd5ff, 0x9dff85];
   for (let i = 0; i <= 26; i++) {
     const x = -7.8 + i * 0.6;
-    part(bulbs, 'ball', colors[i % 4], [0.17, 0.2, 0.17], [x, 1.25 - Math.sin((i % 6.5) / 6.5 * Math.PI) * 0.25, -12.45]);
+    part(bulbs, 'ball', colors[i % 4], [0.17, 0.2, 0.17], [x, 1.25 - Math.sin((i % 6.5) / 6.5 * Math.PI) * 0.25, back + 0.15]);
   }
   scene.add(new THREE.Mesh(merge(bulbs), new THREE.MeshBasicMaterial({ vertexColors: true })));
 }

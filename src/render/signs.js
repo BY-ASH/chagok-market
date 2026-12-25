@@ -3,11 +3,13 @@ import * as THREE from '../../vendor/three/three.module.js';
 
 let theme = null;
 export function setTheme(next) { theme = next; cache.clear(); }
+import { styleOf, GEM } from './models.js';
+
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 // 물건 그림은 테마의 모양과 색을 따른다. money, trash는 공통
 function drawIcon(c, type, x, y, s) {
-  const style = type === 'money' || type === 'trash' ? { shape: type } : theme.items[type];
+  const style = ['money', 'trash', 'cart'].includes(type) ? { shape: type } : styleOf(theme, type);
   const body = style.body === undefined ? null : css(style.body);
   const belly = style.belly === undefined ? null : css(style.belly);
   c.save();
@@ -17,7 +19,46 @@ function drawIcon(c, type, x, y, s) {
   c.strokeStyle = 'rgba(70,40,20,.75)';
   c.lineWidth = s * 0.055;
   const shape = (color, path) => { c.beginPath(); path(); c.fillStyle = color; c.fill(); c.stroke(); };
-  if (style.shape === 'meat') {
+  const color = type.split('-')[1];
+  if (style.shape === 'cart') {
+    shape('#8b929e', () => { c.moveTo(-s * 0.45, -s * 0.2); c.lineTo(s * 0.45, -s * 0.2); c.lineTo(s * 0.3, s * 0.18); c.lineTo(-s * 0.3, s * 0.18); c.closePath(); });
+    for (const x of [-0.2, 0.2]) shape('#39434f', () => c.arc(s * x, s * 0.3, s * 0.12, 0, 7));
+  } else if (color) {
+    // 빨강 동그라미, 파랑 마름모, 초록 세모
+    const gem = css(GEM[color]);
+    if (color === 'r') shape(gem, () => c.arc(0, 0, s * 0.38, 0, 7));
+    else if (color === 'b') shape(gem, () => { c.moveTo(0, -s * 0.46); c.lineTo(s * 0.4, 0); c.lineTo(0, s * 0.46); c.lineTo(-s * 0.4, 0); c.closePath(); });
+    else shape(gem, () => { c.moveTo(0, -s * 0.44); c.lineTo(s * 0.44, s * 0.34); c.lineTo(-s * 0.44, s * 0.34); c.closePath(); });
+    if (style.shape === 'ring') { c.strokeStyle = '#f2c14e'; c.lineWidth = s * 0.1; c.beginPath(); c.arc(0, s * 0.3, s * 0.2, 0, 7); c.stroke(); }
+    if (style.shape === 'box') { c.fillStyle = '#fff6df'; c.fillRect(-s * 0.06, -s * 0.3, s * 0.12, s * 0.6); }
+  } else if (style.shape === 'ore') {
+    shape(body, () => { c.moveTo(-s * 0.45, s * 0.3); c.lineTo(-s * 0.3, -s * 0.12); c.lineTo(s * 0.05, -s * 0.22); c.lineTo(s * 0.45, s * 0.05); c.lineTo(s * 0.35, s * 0.32); c.closePath(); });
+    for (const x of [-0.18, 0.16]) shape(belly, () => { c.moveTo(s * (x - 0.11), s * 0.02); c.lineTo(s * x, -s * 0.4); c.lineTo(s * (x + 0.11), s * 0.02); c.closePath(); });
+  } else if (style.shape === 'rough' || style.shape === 'gem') {
+    shape(body, () => { c.moveTo(-s * 0.4, -s * 0.08); c.lineTo(-s * 0.2, -s * 0.32); c.lineTo(s * 0.2, -s * 0.32); c.lineTo(s * 0.4, -s * 0.08); c.lineTo(0, s * 0.38); c.closePath(); });
+    c.strokeStyle = style.shape === 'gem' ? '#3f86e8' : '#8d8a94';
+    c.lineWidth = s * 0.05;
+    c.beginPath(); c.moveTo(-s * 0.4, -s * 0.08); c.lineTo(s * 0.4, -s * 0.08); c.stroke();
+  } else if (style.shape === 'ring') {
+    c.strokeStyle = '#e8a915'; c.lineWidth = s * 0.13;
+    c.beginPath(); c.arc(0, s * 0.12, s * 0.26, 0, 7); c.stroke();
+    shape('#e8434f', () => { c.moveTo(0, -s * 0.42); c.lineTo(s * 0.17, -s * 0.22); c.lineTo(0, -s * 0.04); c.lineTo(-s * 0.17, -s * 0.22); c.closePath(); });
+  } else if (style.shape === 'wheat') {
+    c.strokeStyle = body; c.lineWidth = s * 0.08;
+    for (const x of [-0.22, 0, 0.22]) { c.beginPath(); c.moveTo(s * x * 0.3, s * 0.45); c.lineTo(s * x, -s * 0.2); c.stroke(); shape(belly, () => c.ellipse(s * x, -s * 0.28, s * 0.1, s * 0.18, x, 0, 7)); }
+  } else if (style.shape === 'sack' || style.shape === 'dough') {
+    shape(body, () => c.ellipse(0, s * 0.1, s * 0.42, s * 0.3, 0, 0, 7));
+    shape(belly, () => c.ellipse(0, -s * 0.24, s * 0.14, s * 0.09, 0, 0, 7));
+  } else if (style.shape === 'bread') {
+    shape(body, () => { c.moveTo(-s * 0.45, s * 0.28); c.lineTo(-s * 0.45, -s * 0.05); c.bezierCurveTo(-s * 0.45, -s * 0.42, s * 0.45, -s * 0.42, s * 0.45, -s * 0.05); c.lineTo(s * 0.45, s * 0.28); c.closePath(); });
+    c.strokeStyle = belly;
+    for (const x of [-0.2, 0, 0.2]) { c.beginPath(); c.moveTo(s * (x - 0.05), -s * 0.16); c.lineTo(s * (x + 0.07), 0); c.stroke(); }
+  } else if (style.shape === 'cake') {
+    shape(body, () => c.rect(-s * 0.42, -s * 0.05, s * 0.84, s * 0.38));
+    shape(belly, () => c.rect(-s * 0.42, -s * 0.1, s * 0.84, s * 0.12));
+    shape(body, () => c.rect(-s * 0.25, -s * 0.32, s * 0.5, s * 0.22));
+    shape('#e8434f', () => c.arc(0, -s * 0.38, s * 0.09, 0, 7));
+  } else if (style.shape === 'meat') {
     c.lineWidth = s * 0.055;
     shape(body, () => c.ellipse(0, 0, s * 0.48, s * 0.36, -0.25, 0, 7));
     // 마블링과 가운데 뼈
@@ -169,9 +210,10 @@ function sprite(key, width, height, scale, draw) {
   return result;
 }
 
-export const bubble = (want, qty, vip, finale) => sprite(`b${want}${qty}${vip}${finale}`, 200, 120, 0.72, (c) => {
-  c.fillStyle = vip ? '#ffe27a' : '#fff';
-  c.strokeStyle = vip ? '#a66a00' : '#33404f';
+// tag: '급해요' '단골'
+export const bubble = (want, qty, vip, finale, tag = '') => sprite(`b${theme.title}${want}${qty}${vip}${finale}${tag}`, 200, 120, 0.72, (c) => {
+  c.fillStyle = vip ? '#ffe27a' : tag === '급해요' ? '#ffd2cc' : tag === '단골' ? '#d9f5d2' : '#fff';
+  c.strokeStyle = vip ? '#a66a00' : tag === '급해요' ? '#d93a2b' : '#33404f';
   c.lineWidth = 6;
   rounded(c, 4, 4, 192, 92, 30);
   c.fill();
@@ -181,9 +223,21 @@ export const bubble = (want, qty, vip, finale) => sprite(`b${want}${qty}${vip}${
   c.lineTo(100, 117);
   c.lineTo(116, 95);
   c.fill();
-  drawIcon(c, want === 'box' ? 'box' : 'grill', 58, 50, 66);
+  drawIcon(c, want, 58, 50, 66);
   text(c, `x${qty}`, 138, 52, 46, '#223', 100);
   if (vip) text(c, finale ? '단체' : 'VIP', 56, 18, 22, '#a66a00');
+  if (tag) text(c, tag === '급해요' ? '⏰ 급해요' : '♥ 단골', 140, 18, 22, tag === '급해요' ? '#d93a2b' : '#2a7a3a', 90);
+});
+
+// 색마다 몇 개 있는지
+export const colorLabel = (want, counts) => sprite(`l${want}${counts}`, 270, 76, 0.66, (c) => {
+  c.fillStyle = 'rgba(30,40,55,.82)';
+  rounded(c, 2, 2, 266, 72, 36);
+  c.fill();
+  counts.forEach((n, i) => {
+    drawIcon(c, `${want === 'box' ? 'box' : 'grill'}-${['r', 'b', 'g'][i]}`, 36 + i * 88, 36, 34);
+    text(c, String(n), 70 + i * 88, 40, 32, '#fff', 36);
+  });
 });
 
 // 치울 식탁 위에 뜨는 표
@@ -201,7 +255,7 @@ export const countLabel = (count, full) => sprite(`c${count}${full}`, 130, 64, 0
   text(c, full ? '가득' : String(count), 65, 34, 38, '#fff', 110);
 });
 
-export const stockLabel = (want, count) => sprite(`s${want}${count}`, 160, 76, 0.7, (c) => {
+export const stockLabel = (want, count) => sprite(`s${theme.title}${want}${count}`, 160, 76, 0.7, (c) => {
   c.fillStyle = 'rgba(30,40,55,.82)';
   rounded(c, 2, 2, 156, 72, 36);
   c.fill();

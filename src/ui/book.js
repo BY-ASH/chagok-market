@@ -116,7 +116,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
           : s.fork ? make('small', { textContent: '하나만 고를 수 있어요' })
             : locked ? make('small', { textContent: `🔒 물건 ${s.owned.length}/${stage.forks.at}개` })
               : payButton(s, stage.forks.cost, '고르기', () => run({ type: 'fork', id }))));
-      return [head('화덕: 둘 중 하나만'), ...forks, head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,
+      return [head(`${stage.theme.pads.oven}: 둘 중 하나만`), ...forks, head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,
         button(s.price === mode ? '지금' : '바꾸기', () => run({ type: 'price', mode }), { className: s.price === mode ? 'on' : '' }))),
       head('스킬 (하나를 골라요)'), ...Object.entries(stage.skills).map(([id, skill]) => row(`${skill.icon} ${skill.name}`, skill.about,
         button(s.skillId === id ? '지금' : '고르기', () => run({ type: 'skill', id }), {

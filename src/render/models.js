@@ -1,6 +1,10 @@
 // 캐릭터, 물건, 작업대
 import * as THREE from '../../vendor/three/three.module.js';
 import { G, part, block, merge, solid, painted } from './shapes.js';
+import { baseOf, colorOf } from '../game/items.js';
+
+// 보석 색. 색마다 모양도 달라 색을 구분하기 어려워도 알 수 있다
+export const GEM = { r: 0xe8434f, b: 0x3f86e8, g: 0x35b866 };
 
 export function instances(geometry, capacity, shadow = false) {
   const mesh = new THREE.InstancedMesh(geometry, painted, capacity);
@@ -52,6 +56,55 @@ const SHAPES = {
     part(g, 'tube', body, [0.17, 0.55, 0.17], [0, 0.085, 0]).rotation.z = Math.PI / 2;
     for (const x of [-0.278, 0.278]) part(g, 'tube', belly, [0.13, 0.012, 0.13], [x, 0.085, 0]).rotation.z = Math.PI / 2;
   },
+  // 원석: 돌덩이에 박힌 색 결정
+  ore(g, { body, belly }) {
+    part(g, 'bead', body, [0.42, 0.24, 0.34], [0, 0.1, 0]);
+    for (const [x, z, t] of [[-0.09, 0.04, 0.4], [0.1, -0.03, -0.5]]) part(g, 'cone', belly, [0.13, 0.2, 0.13], [x, 0.2, z]).rotation.z = t;
+  },
+  rough(g, { body, belly }) {
+    part(g, 'bead', body, [0.34, 0.26, 0.3], [0, 0.12, 0]);
+    part(g, 'bead', belly, [0.1, 0.07, 0.1], [0.07, 0.23, 0.05]);
+  },
+  // 깎은 보석: 위아래 뿔
+  gem(g, { body, belly }) {
+    part(g, 'cone', body, [0.32, 0.14, 0.32], [0, 0.2, 0]);
+    part(g, 'cone', body, [0.32, 0.18, 0.32], [0, 0.04, 0]).rotation.x = Math.PI;
+    part(g, 'bead', belly, [0.08, 0.04, 0.08], [0, 0.28, 0]);
+  },
+  ring(g, { body, belly, big }) {
+    part(g, 'torus', body, [0.34, 0.34, 0.6], [0, 0.07, 0]).rotation.x = Math.PI / 2;
+    const s = big ? 0.22 : 0.16;
+    part(g, 'cone', belly, [s, s, s], [0, 0.07 + s * 0.6, -0.16]);
+    part(g, 'cone', belly, [s, s * 0.7, s], [0, 0.07 + s * 0.02, -0.16]).rotation.x = Math.PI;
+  },
+  wheat(g, { body, belly }) {
+    for (const [z, t] of [[-0.1, 0.12], [0, -0.05], [0.1, 0.1]]) {
+      part(g, 'tube', body, [0.035, 0.44, 0.035], [-0.05, 0.06, z]).rotation.z = Math.PI / 2 + t;
+      part(g, 'bead', belly, [0.2, 0.09, 0.09], [0.22, 0.06 + t * 0.2, z]);
+    }
+    part(g, 'tube', 0xc0563a, [0.11, 0.05, 0.3], [-0.12, 0.07, 0]);
+  },
+  sack(g, { body, belly }) {
+    part(g, 'ball', body, [0.4, 0.3, 0.32], [0, 0.13, 0]);
+    part(g, 'tube', belly, [0.14, 0.05, 0.14], [0, 0.29, 0]);
+    part(g, 'bead', body, [0.18, 0.09, 0.16], [0, 0.34, 0]);
+  },
+  dough(g, { body, belly }) {
+    part(g, 'ball', body, [0.44, 0.24, 0.38], [0, 0.11, 0]);
+    part(g, 'bead', belly, [0.14, 0.05, 0.14], [0.06, 0.23, 0.02]);
+  },
+  // 식빵 덩어리. 갓 구운 것은 김이 난다
+  bread(g, { body, belly, hot, big }) {
+    part(g, 'capsule', body, [0.26, 0.22, big ? 0.3 : 0.24], [0, 0.12, 0]).rotation.z = Math.PI / 2;
+    for (const x of [-0.11, 0.02, 0.15]) part(g, 'bead', belly, [0.06, 0.05, 0.22], [x, 0.24, 0]).rotation.y = 0.5;
+    if (hot) for (const [x, y] of [[-0.14, 0.38], [0.12, 0.44]]) part(g, 'bead', 0xffffff, [0.09, 0.09, 0.09], [x, y, 0]);
+  },
+  cake(g, { body, belly }) {
+    part(g, 'tube', body, [0.48, 0.18, 0.48], [0, 0.09, 0]);
+    part(g, 'tube', belly, [0.5, 0.05, 0.5], [0, 0.15, 0]);
+    part(g, 'tube', body, [0.3, 0.12, 0.3], [0, 0.24, 0]);
+    part(g, 'bead', 0xe8434f, [0.12, 0.12, 0.12], [0, 0.35, 0]);
+  },
   bill(g, { body, belly }) {
     block(g, body, [0.54, 0.09, 0.3], [0, 0.045, 0], 0.03);
     part(g, 'tube', belly, [0.16, 0.096, 0.16], [0, 0.046, 0]);
@@ -68,9 +121,15 @@ export function setTheme(next) {
   geometries = byTheme.get(next);
 }
 
+// 'grill-r'은 grill 모양에 그 색을 입힌다 (tint: 어느 부분에)
+export function styleOf(from, type) {
+  const style = from.items[baseOf(type)];
+  return colorOf(type) && style.tint ? { ...style, [style.tint]: GEM[colorOf(type)] } : style;
+}
+
 export function itemGeometry(type) {
   if (!geometries.has(type)) {
-    const style = theme.items[type];
+    const style = styleOf(theme, type);
     const g = new THREE.Group();
     SHAPES[style.shape](g, style);
     geometries.set(type, merge(g));

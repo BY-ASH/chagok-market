@@ -3,8 +3,11 @@ import * as THREE from '../../vendor/three/three.module.js';
 import * as M from './models.js';
 import * as S from './signs.js';
 import { part, block, solid } from './shapes.js';
-import { createYard, createWalk, pine } from './scenery.js';
-import { createStack, createLoad, createPool, columns } from './stacks.js';
+import { createYard, createWalk } from './scenery.js';
+import { createStack, createLoad, columns } from './stacks.js';
+import { kitFor } from './kit.js';
+import * as P from './props.js';
+import { sourcesOf } from '../game/items.js';
 import { LOOKS, VIP, COATS, OUTFITS } from './outfits.js';
 import { createDemo, stepDemo } from '../game/demo.js';
 import { COUNTERS } from '../game/stations.js';
@@ -58,22 +61,21 @@ export function createNeighbor(scene, stage, { colors, skin }) {
     S.setTheme(stage.theme);
   }
 
-  let pool; let player; let playerLoad; let tables;
+  let pools = []; let player; let playerLoad; let tables;
   const piles = [];
   const workers = new Map();
   const customers = new Map();
   withTheme(() => {
-    createYard(group, stroll.name, colors, -side);
-    pool = hall ? null : createPool(shop, at.fishing);
-    add(pool?.group ?? M.storeShed(), at.fishing.x, at.fishing.z);
-    add(M.cutterTable(), at.cutter.x, at.cutter.z);
-    add(M.seasonTable(), at.season.x, at.season.z);
-    add(M.campfire(), at.oven.x, at.oven.z);
-    add(M.packerTable(), at.packer.x, at.packer.z);
-    add(M.counterTable(), at.counter.x, at.counter.z);
-    add(M.counterTable(0x4f9be0), at.boxCounter.x, at.boxCounter.z);
+    createYard(group, stroll.name, colors, -side, Math.max(0, -11 - shop.bounds.minZ));
+    const kit = kitFor(shop);
+    pools = sourcesOf(shop).map(({ id }, i) => {
+      const source = kit.source(shop, at[id], i);
+      add(source.group, at[id].x, at[id].z);
+      return source;
+    });
+    for (const [id, make] of [['cutter', kit.cutter], ['season', kit.season], ['oven', kit.cooker], ['packer', kit.packer], ['counter', kit.counter], ['boxCounter', kit.box], ['tree', kit.fuel]]) add(make(), at[id].x, at[id].z);
     add(M.trashBin(), at.trash.x, at.trash.z);
-    add(hall ? M.kiln() : pine(), at.tree.x, at.tree.z);
+    if (shop.cart) add(P.rails(shop.cart));
     for (const path of Object.values(shop.belts)) add(M.belt(path));
     const tower = columns(3, 0.36, 0.1);
     const stack = (x, z, y, read) => piles.push({ read, draw: createStack(add(new THREE.Group(), x, z, y), y ? (i) => [((i % 2) - 0.5) * 0.28, Math.floor(i / 6) * 0.15, (Math.floor((i % 6) / 2) - 1) * 0.29] : tower, 60) });
@@ -106,7 +108,7 @@ export function createNeighbor(scene, stage, { colors, skin }) {
     const p = demo.player;
     const moving = move(player, p.x, p.z, dt, 20);
     M.animate(player, dt, moving, playerLoad(p.carry, time, moving));
-    pool?.swim(time);
+    for (const pool of pools) pool.swim?.(time);
     for (const pile of piles) pile.draw(pile.read(demo));
     const open = hall ? tableCount(demo, shop) : 0;
     tables.forEach((table, seat) => { table.visible = seat < open; });
