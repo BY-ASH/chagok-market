@@ -54,7 +54,7 @@ const shopList = [
   ['belt2', '컨베이어2', 1150, '양념대 → 화덕', ['season']],
   ['spear', '쌍작살', 1400, '5마리씩 낚고 스킬 대기가 짧아져요'],
   ['carry3', '큰 지게 50', 1750, '한 번에 50개를 들어요', ['carry2']],
-  ['belt3', '컨베이어3', 2000, '화덕 → 포장대', ['packer']],
+  ['belt3', '컨베이어3', 2000, '화덕 → 판매대·포장대'],
   ['clerk2', '도시락 점원', 1200, '도시락을 대신 팔아요', ['packer']],
   ['belt4', '컨베이어4', 1600, '포장대 → 도시락 판매대', ['packer']],
   ['sign', '황금 간판', 4500, '14개를 사면 열려요. 단체 주문을 내면 완성!'],
@@ -74,7 +74,7 @@ export const STAGE = {
   prices: { grill: 5, seagrill: 9, box: 10, seabox: 18 },
   // 초. 옮기기·팔기는 1개당
   times: { catch: 0.3, cut: 0.15, season: 0.15, grill: 0.25, pack: 0.2, chop: 0.3, serve: 0.05, transfer: 0.04, arrive: 1, belt: 0.12 },
-  limits: { pile: 60, queue: 6, carry: [10, 20, 35, 50], worker: [10, 25], workerSpeed: [3, 4.5] },
+  limits: { pile: 60, counter: 120, queue: 6, carry: [10, 20, 35, 50], worker: [10, 25], workerSpeed: [3, 4.5] },
   // 산 물건 수에 따른 주문 개수
   orders: [{ until: 5, min: 2, max: 5 }, { until: 11, min: 5, max: 12 }, { until: 99, min: 15, max: 40 }],
   stations: {
@@ -95,10 +95,11 @@ export const STAGE = {
     belt2: [[6, -11.2], [7.3, -11.2], [7.3, -4.4], [6.6, -4.4]],
     belt3: [[6.6, -4.4], [7.3, -4.4], [7.3, 3.6], [6.6, 3.6]],
     belt4: [[6.6, 3.6], [7.3, 3.6], [7.3, 6.7], [2.6, 6.7]],
+    belt3c: [[6.6, -4.4], [7.75, -4.4], [7.75, 6.7], [-2.5, 6.7]],
   },
   shop: shopList.map(([id, name, price, about, requires = [], any = []]) => ({ id, name, price, about, requires, any, atLeast: id === 'sign' ? 14 : 0 })),
   // 찜한 물건의 돈을 내는 칸
-  pads: [zone(-2.8, 0.8), zone(-0.4, 0.9), zone(2, 0.8)],
+  pads: [zone(5.8, -6.2), zone(5.8, -2.6), zone(5.8, -0.2)],
   // 반복 강화: 값은 단계마다 오른다
   levels: LEVELS,
   forks: {

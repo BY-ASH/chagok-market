@@ -66,16 +66,23 @@ const boxNeed = (state, color) => {
   return waiting(state, 'box', color) + (color ? 4 : 10) - count(packer.in, color) - count(packer.out, color) - count(boxCounter.in, color);
 };
 const boxRoom = (state, stage) => (stage.colors ?? [undefined]).reduce((sum, color) => sum + Math.max(0, boxNeed(state, color)), 0);
-// 포장대로 보내도 되는 것의 자리. 손님이 기다리면 판매대에 모자란 만큼은 화덕에 남긴다. 없으면 -1
-const forBox = (state, keep = 0) => {
-  const source = state.stations.oven.out;
-  return source.findIndex((item) => {
-    const color = colorOf(item);
-    if (boxNeed(state, color) <= 0) return false;
-    const wanted = Math.min(color ? 20 : 40, waiting(state, 'grill', color)) - count(state.stations.counter.in, color);
-    return count(source, color) > Math.max(color ? Math.min(3, keep) : keep, wanted);
-  });
-};
+// 화덕에서 나온 것 하나가 갈 곳. 손님이 기다리는 쪽으로, 둘 다면 번갈아(toBox)
+function destination(state, stage, item, toBox) {
+  const { stations } = state;
+  const color = colorOf(item);
+  const counterOk = fits(stations.counter.in, item, stage.limits.counter);
+  const packOk = has(state, 'packer') && stations.packer.in.length < stage.limits.pile && boxNeed(state, color) > 0;
+  const stock = count(stations.counter.in, color);
+  const wantCounter = counterOk && waiting(state, 'grill', color) > stock;
+  const wantPack = packOk && boxNeed(state, color) > (color ? 4 : 10);
+  if (wantCounter && wantPack) return { to: toBox ? 'packer' : 'counter', both: true };
+  if (wantCounter) return { to: 'counter' };
+  if (wantPack) return { to: 'packer' };
+  // 급한 손님이 없으면 판매대를 조금 채운 다음, 여유분을 포장한다
+  if (counterOk && stock < (color ? 10 : 20)) return { to: 'counter' };
+  if (packOk) return { to: 'packer' };
+  return counterOk ? { to: 'counter' } : null;
+}
 
 // 가장 모자란 것을 캐는 곳
 export function neediest(state, stage) {
@@ -92,23 +99,25 @@ export function neediest(state, stage) {
 
 // 운반원이 맡는 길 (위에서부터 급한 순서). 컨베이어가 맡은 길은 건너뛴다
 // pick: 지금 들 것의 자리, room: 받을 곳에 남은 자리
-function routes(state, stage) {
+function routes(state, stage, toBox) {
   const { stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
+  const shelf = stage.limits.counter;
   const head = () => 0;
-  const counter = (from, to, limit) => ({ id: `${to}-${from}`, job: to, from: places[from].out, pile: stations[from].out, room: limit - stations[to].in.length,
-    pick: () => stations[from].out.findIndex((item) => fits(stations[to].in, item, max)) });
   const machine = (from, to) => ({ id: `${from}-${to}`, job: to, from: places[from].out, pile: stations[from].out, room: max - stations[to].in.length, pick: head });
+  const cooked = (to, room) => ({ id: `oven-${to}`, job: to, from: places.oven.out, pile: stations.oven.out, room,
+    pick: () => stations.oven.out.findIndex((item) => destination(state, stage, item, toBox)?.to === to) });
 
   const list = [];
-  if (has(state, 'packer') && !has(state, 'belt4')) list.push(counter('packer', 'boxCounter', max));
-  list.push(counter('oven', 'counter', has(state, 'packer') && !stage.colors ? 20 : max));
-  if (has(state, 'packer') && !has(state, 'belt3')) {
-    const room = Math.min(boxRoom(state, stage), max - stations.packer.in.length);
-    list.push({ ...machine('oven', 'packer'), room, pick: () => forBox(state) });
+  if (has(state, 'packer') && !has(state, 'belt4')) {
+    list.push({ id: 'packer-boxCounter', job: 'boxCounter', from: places.packer.out, pile: stations.packer.out, room: shelf - stations.boxCounter.in.length,
+      pick: () => stations.packer.out.findIndex((item) => fits(stations.boxCounter.in, item, shelf)) });
   }
-  list.push(counter('oven', 'counter', max));
+  if (!has(state, 'belt3')) {
+    list.push(cooked('counter', shelf - stations.counter.in.length));
+    if (has(state, 'packer')) list.push(cooked('packer', Math.min(boxRoom(state, stage), max - stations.packer.in.length)));
+  }
   if (has(state, 'season')) {
     if (!has(state, 'belt2')) list.push(machine('season', 'oven'));
     if (!has(state, 'belt1')) list.push(machine('cutter', 'season'));
@@ -126,18 +135,22 @@ function porter(state, stage, worker, dt) {
   const max = stage.limits.pile;
   const stats = workerStats(state, stage);
   if (worker.carry.length && !worker.loading) {
+    const shelf = stage.limits.counter;
     if (!walk(worker, dropTarget(stage, worker.job), stats, dt)) return;
     const put = counterJob(worker.job)
-      ? () => give(worker.carry, stations[worker.job].in, counterJob(worker.job).accepts, max)
+      ? () => give(worker.carry, stations[worker.job].in, counterJob(worker.job).accepts, shelf)
       : () => give(worker.carry, stations[worker.job].in, Object.keys(MACHINES.find((m) => m.id === worker.job).makes), max);
     unload(state, stage, worker, dt, put);
     return;
   }
-  const open = routes(state, stage);
+  // 새로 떠날 때마다 판매대와 포장대 차례를 바꾼다
+  const turn = worker.loading ? worker.turn : !worker.turn;
+  const open = routes(state, stage, turn);
   const route = worker.loading
     ? open.find((r) => r.id === worker.loading)
     : open.find((r) => r.pile.length && r.room > 0 && r.pick() >= 0);
   if (!route) { worker.loading = null; return; }
+  worker.turn = turn;
   worker.loading = route.id;
   worker.job = route.job;
   if (!walk(worker, route.from, stats, dt)) return;
@@ -199,7 +212,7 @@ function waiter(state, stage, worker, dt, events) {
     if (walk(worker, stage.stations[id].out, stats, dt)) {
       // 배식대가 꽉 찼으면 버린다
       const [item] = worker.carry.splice(worker.carry.indexOf(spare), 1);
-      if (state.stations[id].in.length < stage.limits.pile) state.stations[id].in.push(item);
+      if (state.stations[id].in.length < stage.limits.counter) state.stations[id].in.push(item);
     }
     return;
   }
@@ -230,33 +243,43 @@ function cleaner(state, stage, worker, dt, events) {
 
 // 컨베이어: 시간마다 하나씩 옮긴다
 const BELTS = [
-  { id: 'belt1', from: 'cutter', to: 'season', keep: 0 },
-  { id: 'belt2', from: 'season', to: 'oven', keep: 0 },
-  { id: 'belt3', from: 'oven', to: 'packer', keep: 15 }, // 손님용 구이는 남긴다
-  { id: 'belt4', from: 'packer', to: 'boxCounter', keep: 0 },
+  { id: 'belt1', from: 'cutter', to: 'season' },
+  { id: 'belt2', from: 'season', to: 'oven' },
+  { id: 'belt4', from: 'packer', to: 'boxCounter' },
 ];
+
+// 화덕 컨베이어는 판매대와 포장대 양쪽으로 갈라진다
+function fork(state, stage) {
+  const source = state.stations.oven.out;
+  for (let i = 0; i < source.length; i++) {
+    const next = destination(state, stage, source[i], state.beltTurn);
+    if (!next) continue;
+    if (next.both) state.beltTurn = !state.beltTurn;
+    state.stations[next.to].in.push(cool(source.splice(i, 1)[0]));
+    return true;
+  }
+  return false;
+}
 
 function belts(state, stage, dt) {
   const { load, machine: speed } = boost(state);
   const interval = stage.times.belt / speed;
   const { stations } = state;
-  const max = stage.limits.pile;
   state.beltTimer = repeat(state.beltTimer, dt, interval, () => {
     let moved = false;
-    for (const { id, from, to, keep } of BELTS) {
+    for (const { id, from, to } of BELTS) {
       if (!has(state, id)) continue;
       const source = stations[from].out;
       const target = stations[to].in;
-      const next = to === 'packer' ? () => forBox(state, keep)
-        : to === 'boxCounter' ? () => source.findIndex((item) => fits(target, item, max))
-          : () => (source.length > keep ? 0 : -1);
+      const max = to === 'boxCounter' ? stage.limits.counter : stage.limits.pile;
       for (let i = 0; i < load && target.length < max; i++) {
-        const index = next();
+        const index = to === 'boxCounter' ? source.findIndex((item) => fits(target, item, max)) : 0;
         if (index < 0 || index >= source.length) break;
         target.push(cool(source.splice(index, 1)[0]));
         moved = true;
       }
     }
+    if (has(state, 'belt3')) for (let i = 0; i < load; i++) moved = fork(state, stage) || moved;
     // 자동 수레: 모자란 원석이 저절로 씻는 곳에 온다
     if (has(state, 'autocart') && stations.cutter.in.length < 12) {
       for (let i = 0; i < load; i++) stations.cutter.in.push(neediest(state, stage).item);

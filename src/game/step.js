@@ -65,6 +65,10 @@ export function step(state, stage, input, dt) {
   dt = Math.min(dt, MAX_DT);
   const events = [];
   if (!cart(state, stage, dt)) movePlayer(state, stage, input, dt);
+  // 얼마나 가만히 서 있었는지
+  const { x, z } = state.player;
+  state.still = state.last && Math.hypot(x - state.last.x, z - state.last.z) > 1e-3 ? 0 : state.still + dt;
+  state.last = { x, z };
   updateSkill(state, stage, input, dt, events);
   updateWorkers(state, stage, dt, events);
   updateStations(state, stage, dt, events);

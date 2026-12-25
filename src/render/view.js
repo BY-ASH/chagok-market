@@ -97,20 +97,22 @@ export function createView(canvas, stage, style = {}) {
   locked('packer', add(kit.packer(), at.packer.x, at.packer.z), mark(at.packer.zone, 'grill', words.packIn));
   locked('packer', add(kit.box(), at.boxCounter.x, at.boxCounter.z), mark(at.boxCounter.zone, 'box', words.sellBox));
   locked('wood', add(kit.fuel(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', words.chop));
-  for (const [id, path] of Object.entries(stage.belts)) locked(id, add(M.belt(path)));
+  // belt3은 포장대 쪽, belt3c는 판매대 쪽 (같은 것을 사면 함께 생긴다)
+  for (const [id, path] of Object.entries(stage.belts)) locked(id === 'belt3c' ? 'belt3' : id, add(M.belt(path)));
   const curves = Object.fromEntries(Object.entries(stage.belts).map(([id, path]) => {
     const curve = new THREE.CurvePath();
     for (let i = 0; i + 1 < path.length; i++) curve.add(new THREE.LineCurve3(new THREE.Vector3(path[i][0], 0.66, path[i][1]), new THREE.Vector3(path[i + 1][0], 0.66, path[i + 1][1])));
     return [id, curve];
   }));
   // [벨트, 보내는 곳, 쪽, 실리는 물건]
-  const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
+  const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill'], ['belt3c', 'oven', 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
     .map(([id, station, side, type]) => ({ id, station, side, type, left: 0, items: Array.from({ length: 9 }, () => add(M.item(tinted(stage, [type])[0]))) }));
   function ride(state, dt, time) {
     for (const r of riders) {
       const count = state.stations[r.station][r.side].length;
       // 최근에 물건이 있었으면 잠깐 더 흘려 보낸다
-      r.left = state.owned.includes(r.id) && (count || r.before > count) ? 1.2 : r.left - dt;
+      const bought = r.id === 'belt3c' ? state.owned.includes('belt3') : state.owned.includes(r.id) && (r.id !== 'belt3' || state.owned.includes('packer'));
+      r.left = bought && (count || r.before > count) ? 1.2 : r.left - dt;
       r.before = count;
       // 강화한 만큼 더 빨리, 더 많이 실려 간다
       const { load, machine } = boost(state);
@@ -142,8 +144,8 @@ export function createView(canvas, stage, style = {}) {
   ].map(([id, side, x, z, y]) => [id, side, water < 0 ? x : 2 * at[id].x - x, z, y])
     .map(([id, side, x, z, y]) => ({ id, side, x, z, y, draw: stackAt(x, z, y, onTable), label: null, text: '' }));
 
-  const onCounter = (i) => [((i % 5) - 2) * 0.5, Math.floor(i / 10) * 0.17, ((Math.floor(i / 5) % 2) - 0.5) * 0.4];
-  const counters = COUNTERS.map(({ id, want }) => ({ id, want, draw: stackAt(at[id].x, at[id].z, 0.74, onCounter), label: null, text: '' }));
+  const onCounter = (i) => [((i % 5) - 2) * 0.5, Math.floor(i / 15) * 0.16, ((Math.floor(i / 5) % 3) - 1) * 0.3];
+  const counters = COUNTERS.map(({ id, want }) => ({ id, want, draw: stackAt(at[id].x, at[id].z, 0.74, onCounter, stage.limits.counter), label: null, text: '' }));
   const woodPile = stackAt(at.oven.x - water * 0.5, at.oven.z + 1.3, 0, columns(3, 0.3, 0.17));
   const cashPile = stackAt(at.cash.x, at.cash.z, 0, tower, 90);
 

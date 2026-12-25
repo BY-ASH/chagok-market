@@ -15,7 +15,7 @@ const pinned = (s) => available(s, STAGE).map((i) => i.id);
 test('원하는 것부터: 꼭 필요한 순서만 남는다', () => {
   const s = newGame();
   for (const id of ['carry1', 'fisher', 'season', 'porter', 'wood', 'packer', 'spear', 'clerk', 'shoes', 'speed']) assert.ok(ids(s).includes(id), id);
-  for (const id of ['carry2', 'belt1', 'belt3', 'clerk2', 'lumber', 'crew', 'sign']) assert.ok(!ids(s).includes(id), id);
+  for (const id of ['carry2', 'belt1', 'belt4', 'clerk2', 'lumber', 'crew', 'sign']) assert.ok(!ids(s).includes(id), id);
   s.owned.push('packer', 'porter', 'season');
   for (const id of ['belt1', 'belt3', 'belt4', 'clerk2', 'crew']) assert.ok(ids(s).includes(id), id);
 });

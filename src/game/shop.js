@@ -27,7 +27,8 @@ export function updateShop(state, stage, dt, events) {
   // 방금 산 칸에 새 물건이 올라와도, 한 번 벗어나기 전에는 돈이 나가지 않는다
   if (state.payLock !== null && !inZone(state.player, stage.pads[state.payLock])) state.payLock = null;
   const item = available(state, stage).find((i) => inZone(state.player, i.zone));
-  if (!item || state.pins.indexOf(item.id) === state.payLock) { state.payTimer = 0; return; }
+  // 지나가기만 해서는 돈이 안 나간다. 0.5초 멈춰 서야 한다
+  if (!item || state.pins.indexOf(item.id) === state.payLock || state.still < 0.5 - 1e-9) { state.payTimer = 0; return; }
   state.payTimer += dt;
   if (state.payTimer < 0.1 - 1e-9 || !state.money) return;
   state.payTimer = 0;

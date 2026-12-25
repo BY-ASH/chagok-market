@@ -79,6 +79,7 @@ export function deserialize(text, stage) {
   try {
     const d = JSON.parse(text);
     const max = stage.limits.pile;
+    const shelf = stage.limits.counter;
     const workers = d.workers ?? [];
     const { items, boxes, sellable, accepts, makes } = kinds(stage);
     const extra = (id) => (id === 'oven' ? stage.batch?.size ?? 0 : 0);
@@ -87,7 +88,7 @@ export function deserialize(text, stage) {
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
       && Array.isArray(d.owned) && pile(d.carry, items, carried)
-      && pile(d.stations.counter.in, sellable, max * 2) && pile(d.stations.boxCounter?.in ?? [], boxes, max * 2)
+      && pile(d.stations.counter.in, sellable, shelf * 2) && pile(d.stations.boxCounter?.in ?? [], boxes, shelf * 2)
       && PILES.every((id) => pile(d.stations[id].in, accepts[id], max + extra(id)) && pile(d.stations[id].out, makes[id], max))
       && Array.isArray(d.customers) && seats(d, stage) && (Boolean(stage.tables) || ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
         && d.customers.filter((c) => c.want === want && c.finale).length <= (stage.colors?.length ?? 1)))
@@ -122,8 +123,8 @@ export function deserialize(text, stage) {
     state.player.carry = [...d.carry];
     // 예전 저장은 판매대가 하나라 도시락이 섞여 있다
     const stock = d.stations.counter.in;
-    state.stations.counter.in = stock.filter((item) => !boxes.includes(item)).slice(0, max);
-    state.stations.boxCounter.in = [...(d.stations.boxCounter?.in ?? []), ...stock.filter((item) => boxes.includes(item))].slice(0, max);
+    state.stations.counter.in = stock.filter((item) => !boxes.includes(item)).slice(0, shelf);
+    state.stations.boxCounter.in = [...(d.stations.boxCounter?.in ?? []), ...stock.filter((item) => boxes.includes(item))].slice(0, shelf);
     for (const id of PILES) Object.assign(state.stations[id], { in: [...d.stations[id].in], out: [...d.stations[id].out] });
     return state;
   } catch {

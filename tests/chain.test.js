@@ -6,8 +6,8 @@ import { newOrder } from '../src/game/sales.js';
 const { season, oven, packer, counter, tree } = STAGE.stations;
 
 test('양념대: 손질 생선 → 양념 생선', () => {
-  const s = withOwned('season'); s.player.carry = ['cut']; at(s, season.in); run(s, 1);
-  assert.deepEqual(s.player.carry, ['sea'], '넣고 나온 것을 바로 받는다');
+  const s = withOwned('season'); s.player.carry = ['cut']; at(s, season.in); run(s, 2.5);
+  assert.deepEqual(s.player.carry, ['sea'], '넣고 조금 뒤에 나온 것을 받는다');
 });
 
 test('안 산 시설 칸은 아무 일 없음', () => {

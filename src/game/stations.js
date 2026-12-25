@@ -4,6 +4,8 @@ import { COLOR_CAP, baseOf, colorOf, cool, groupOf, isHot, plain, sourcesOf, tin
 export { groupOf };
 
 const EPS = 1e-9;
+const STOP = 0.3 - EPS; // 받기·버리기 전에 멈춰 있어야 하는 초
+const PUT_REST = 1; // 다 넣은 뒤 받기까지 쉬는 초
 
 export const MACHINES = [
   { id: 'cutter', time: 'cut', makes: { fish: 'cut' } },
@@ -134,17 +136,22 @@ function playerTask(state, stage) {
   const places = stage.stations;
   const max = stage.limits.pile;
   const limit = carryLimit(state, stage);
-  const taken = (pile) => take(player.carry, pile, limit) && 'take';
+  // 받기와 버리기는 잠깐 멈춰 서야 한다. 지나가기만 해서는 안 된다
+  const stopped = state.still >= STOP;
+  const taken = (pile) => stopped && take(player.carry, pile, limit) && 'take';
 
   // 시설: 넣을 것을 들고 있으면 넣고, 없으면 나온 것을 받는다
   for (const { id, needs, makes } of MACHINES) {
     if ((needs && !has(state, needs)) || !inZone(player, places[id].zone)) continue;
+    const put = () => { state.putAt = id; state.putWait = PUT_REST; return 'put'; };
     return () => {
       if (id === 'oven' && has(state, 'wood') && state.wood < max) {
         const i = player.carry.lastIndexOf('wood');
-        if (i >= 0) { player.carry.splice(i, 1); state.wood += 1; return 'put'; }
+        if (i >= 0) { player.carry.splice(i, 1); state.wood += 1; return put(); }
       }
-      return give(player.carry, stations[id].in, Object.keys(makes), max) ? 'put' : taken(stations[id].out);
+      if (give(player.carry, stations[id].in, Object.keys(makes), max)) return put();
+      // 다 넣자마자 도로 받아지지 않게 조금 쉰다
+      return state.putAt === id && state.putWait > 0 ? null : taken(stations[id].out);
     };
   }
   for (const { id, accepts, needs } of COUNTERS) {
@@ -154,10 +161,10 @@ function playerTask(state, stage) {
       player.visit = id;
       player.dropping = !places[id].out || player.carry.some((item) => accepted(accepts, item));
     }
-    return () => (player.dropping ? give(player.carry, stations[id].in, accepts, max) && 'put' : taken(stations[id].in));
+    return () => (player.dropping ? give(player.carry, stations[id].in, accepts, stage.limits.counter) && 'put' : taken(stations[id].in));
   }
   player.visit = null;
-  if (inZone(player, places.trash.zone)) return () => player.carry.pop() !== undefined && 'put';
+  if (inZone(player, places.trash.zone)) return () => state.still >= STOP && player.carry.pop() !== undefined && 'put';
   return null;
 }
 
@@ -178,6 +185,10 @@ function gather(state, stage, dt, events, { station, item, time, count }) {
 
 export function updateStations(state, stage, dt, events) {
   const { player } = state;
+  if (state.putAt) {
+    if (!inZone(player, stage.stations[state.putAt].zone)) state.putAt = null;
+    else state.putWait -= dt;
+  }
   const task = playerTask(state, stage);
   if (task) {
     player.timer = repeat(player.timer, dt, stage.times.transfer, () => {

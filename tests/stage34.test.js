@@ -58,13 +58,13 @@ test('보석: 앞 손님 색이 없으면 뒤 손님에게 먼저 판다', () =>
   assert.deepEqual(s.stations.counter.in, ['grill-g']);
 });
 
-test('보석: 손님은 색을 시키고, 판매대에는 한 색이 20개까지만', () => {
+test('보석: 손님은 색을 시키고, 판매대에는 한 색이 40개까지만', () => {
   const s = createState(GEM, 3); run(s, GEM, 30);
   assert.ok(s.customers.length && s.customers.every((c) => GEM.colors.includes(c.color)));
   const t = game(GEM); t.player.carry = [...many('grill-b', 5), ...many('grill-r', 5)];
-  t.stations.counter.in = many('grill-r', 20);
+  t.stations.counter.in = many('grill-r', 40);
   at(t, GEM.stations.counter.zone); run(t, GEM, 2);
-  assert.equal(t.stations.counter.in.filter((i) => i === 'grill-r').length, 20);
+  assert.equal(t.stations.counter.in.filter((i) => i === 'grill-r').length, 40);
   assert.equal(t.stations.counter.in.filter((i) => i === 'grill-b').length, 5);
   assert.equal(t.player.carry.length, 5);
 });
@@ -153,9 +153,9 @@ test('왕관 주문: 세 색 반지를 모두 내면 완성', () => {
   const crown = s.customers.filter((c) => c.finale);
   assert.deepEqual(crown.map((c) => c.color).sort(), ['b', 'g', 'r']);
   s.stations.counter.in = GEM.colors.flatMap((c) => many(`grill-${c}`, 20));
-  at(s, GEM.stations.counter.zone); run(s, GEM, 5);
+  at(s, GEM.stations.counter.zone); const events = run(s, GEM, 5);
   s.stations.counter.in.push(...GEM.colors.flatMap((c) => many(`grill-${c}`, 15)));
-  const events = run(s, GEM, 5);
+  events.push(...run(s, GEM, 5));
   assert.ok(s.done && events.includes('done'), JSON.stringify(s.customers.filter((c) => c.finale)));
 });
 

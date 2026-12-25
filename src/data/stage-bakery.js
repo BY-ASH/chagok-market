@@ -56,7 +56,7 @@ const shopList = [
   ['spear', '황금 낫', 1500, '5단씩 베고 스킬 대기가 짧아져요'],
   ['belt4', '컨베이어4', 1700, '케이크대 → 케이크 진열', ['packer']],
   ['carry3', '큰 바구니 50', 1800, '한 번에 50개를 들어요', ['carry2']],
-  ['belt3', '컨베이어3', 2000, '오븐 → 케이크대', ['packer']],
+  ['belt3', '컨베이어3', 2000, '오븐 → 빵 진열·케이크'],
   ['sign', '황금 간판', 4800, '14개를 사면 열려요. 마을 잔치를 치르면 완성!'],
 ];
 
@@ -70,7 +70,7 @@ export const STAGE = {
   hurry: { rate: 0.15, seconds: 20, bonus: 0.3 },
   loyal: { rate: 0.2, bonus: 0.2, max: 5 },
   finale: { grill: 99, box: 99 },
-  prices: { grill: 7, seagrill: 12, box: 16, seabox: 28 },
+  prices: { grill: 6, seagrill: 10, box: 14, seabox: 24 },
   times: { ...fish.times, grill: 0.22 },
   stations: {
     fishing: { x: 0, z: -12.3, zone: zone(0, -9.9, 1.7) },
@@ -89,8 +89,10 @@ export const STAGE = {
     belt2: [[-5.2, -1.6], [-3, -1.6], [-3, -5.4], [-1.1, -5.4]],
     belt3: [[1.1, -5.4], [6.2, -5.4], [6.2, -3.7]],
     belt4: [[6.9, -3], [7.4, -3], [7.4, 6.7], [2.6, 6.7]],
+    belt3c: [[1.1, -5.4], [7.85, -5.4], [7.85, 6.7], [-2.5, 6.7]],
   },
   shop: shopList.map(([id, name, price, about, requires = [], any = []]) => ({ id, name, price, about, requires, any, atLeast: id === 'sign' ? 14 : 0 })),
+  pads: [zone(5.8, -0.6), zone(3.8, 0.6), zone(3.8, 3)],
   forks: {
     at: 6, cost: 700,
     charcoal: { name: '벽돌 오븐', about: '모든 빵 값 +15%' },

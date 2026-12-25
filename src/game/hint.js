@@ -40,8 +40,9 @@ function dropFor(state, stage, item) {
   if (base === 'cut' || base === 'sea') return into(stations.oven.in, places.oven.in);
   const table = tableFor(state, stage, groupOf(item));
   if (table) return table;
+  const shelf = stage.limits.counter;
   if (groupOf(item) === 'grill' && boxShort(state, stage) && stations.packer.in.length < max) return places.packer.in;
-  return fits(pileOf(state, groupOf(item)), item, max) ? counterSpot(state, stage, counterFor(item).id, true) : null;
+  return fits(pileOf(state, groupOf(item)), item, shelf) ? counterSpot(state, stage, counterFor(item).id, true) : null;
 }
 
 // 안내 화살표가 가리킬 칸
@@ -87,7 +88,7 @@ export function nextHint(state, stage) {
   if (!cashier && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
   if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
   // 놓을 데가 있는 것만 가지러 간다
-  const usable = (pile, want) => pile.some((item) => fits(pileOf(state, want), item, max));
+  const usable = (pile, want) => pile.some((item) => fits(pileOf(state, want), item, stage.limits.counter));
   if (usable(stations.packer.out, 'box')) return places.packer.out;
   if (stations.oven.out.length && (boxShort(state, stage) || usable(stations.oven.out, 'grill'))) return places.oven.out;
   if (stations.season.out.length && !has(state, 'belt2') && stations.oven.in.length < max) return places.season.out;

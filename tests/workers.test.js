@@ -35,13 +35,14 @@ test('컨베이어 1과 3', () => {
   const s = alone('season', 'belt1'); s.stations.cutter.out = many('cut', 12); run(s, 5);
   assert.equal(s.stations.cutter.out.length, 0);
   const t = alone('packer', 'belt3'); t.stations.oven.out = many('grill', 40); t.customers = []; t.arrive = -999; run(t, 20);
-  assert.equal(t.stations.oven.out.length, 30, '도시락 손님이 없으면 여유분 10개만 가져간다');
+  assert.equal(t.stations.oven.out.length, 0);
+  assert.equal(t.stations.counter.in.length, 30, '도시락 손님이 없으면 여유분 10개만 포장하고 나머지는 판매대로');
 });
 
 test('꽉 찬 곳 앞의 인부는 3초 뒤 버린다', () => {
   const s = alone('porter'); run(s, 1);
   Object.assign(s.workers[0], { carry: ['grill'], job: 'counter' });
-  s.stations.counter.in = many('grill', 60); s.customers = []; s.arrive = -999;
+  s.stations.counter.in = many('grill', 120); s.customers = []; s.arrive = -999;
   run(s, 15);
   assert.equal(s.workers[0].carry.length, 0);
 });

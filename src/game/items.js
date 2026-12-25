@@ -12,4 +12,4 @@ export const tint = (base, color) => (color ? `${base}-${color}` : base);
 export const tinted = (stage, bases) => bases.flatMap((base) => (stage.colors ? stage.colors.map((c) => tint(base, c)) : [base]));
 const ONE_SOURCE = [{ id: 'fishing', item: 'fish' }];
 export const sourcesOf = (stage) => stage.sources ?? ONE_SOURCE;
-export const COLOR_CAP = 20; // 색이 있는 판매대는 한 색이 이만큼까지
+export const COLOR_CAP = 40; // 색이 있는 판매대는 한 색이 이만큼까지

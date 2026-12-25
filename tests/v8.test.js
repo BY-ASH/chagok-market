@@ -14,23 +14,22 @@ function restaurant(...owned) {
   return s;
 }
 
-test('구이 손님이 기다리면 벨트는 모자란 만큼의 구이를 남겨 둔다', () => {
+test('구이 손님만 더 기다리면 벨트는 구이를 배식대로 보낸다', () => {
   const s = restaurant();
   s.customers = [diner(0, 'grill', 30), diner(1, 'box', 20)];
-  s.stations.oven.out = many('grill', 25);
+  s.stations.oven.out = many('grill', 10);
   wait(s, meat, 5);
-  assert.equal(s.stations.oven.out.length, 25);
-  assert.equal(s.stations.packer.in.length + s.stations.packer.out.length, 0);
+  assert.ok(s.stations.counter.in.length >= 5, `${s.stations.counter.in.length}`);
 });
 
-test('구이가 넉넉하면 남는 것만, 도시락이 필요한 만큼만 싣는다', () => {
+test('도시락은 필요한 만큼만 싣고, 남는 구이는 배식대로 간다', () => {
   const s = restaurant();
   s.customers = [diner(0, 'box', 12)];
   s.stations.oven.out = many('grill', 60);
   wait(s, meat, 10);
   const boxes = s.stations.packer.in.length + s.stations.packer.out.length;
   assert.equal(boxes, 22, '기다리는 12개와 여유 10개');
-  assert.equal(s.stations.oven.out.length, 38);
+  assert.equal(s.stations.counter.in.length, 38);
 });
 
 test('도시락 손님이 없으면 여유분만 만든다', () => {
@@ -38,12 +37,13 @@ test('도시락 손님이 없으면 여유분만 만든다', () => {
   s.stations.oven.out = many('grill', 60);
   wait(s, meat, 10);
   assert.equal(s.stations.packer.in.length + s.stations.packer.out.length, 10);
+  assert.equal(s.stations.counter.in.length, 50);
 });
 
 test('구이 판매대가 차 있으면 손님이 있어도 도시락을 만든다', () => {
   const s = withOwned('packer', 'belt3'); s.arrive = -999;
   s.customers = [order('grill', 40), order('box', 40)];
-  s.stations.counter.in = many('grill', 60); s.stations.oven.out = many('grill', 40);
+  s.stations.counter.in = many('grill', 120); s.stations.oven.out = many('grill', 40);
   wait(s, fish, 0.5);
   assert.ok(s.stations.packer.in.length + s.stations.packer.out.length > 0);
 });
@@ -56,22 +56,22 @@ test('벨트가 없을 때 운반원도 도시락이 충분하면 포장대로 �
   assert.equal(s.stations.packer.in.length + s.stations.packer.out.length, 0);
 });
 
-test('서빙 직원이 돌려놓아도 배식대는 60개를 넘지 않는다', () => {
+test('서빙 직원이 돌려놓아도 배식대는 120개를 넘지 않는다', () => {
   const s = restaurant('clerk', 'sign');
-  s.stations.boxCounter.in = many('box', 60);
+  s.stations.boxCounter.in = many('box', 120);
   wait(s, meat, 0.1);
   const waiter = s.workers.find((w) => w.hire === 'clerk');
   waiter.carry = ['box', 'box', 'box'];
   wait(s, meat, 8);
-  assert.equal(s.stations.boxCounter.in.length, 60);
+  assert.equal(s.stations.boxCounter.in.length, 120);
   assert.deepEqual(waiter.carry, []);
 });
 
 test('넘친 채 저장된 것도 잘라서 읽는다 (가게를 잃지 않는다)', () => {
   const s = restaurant('clerk');
   s.money = 500;
-  s.stations.boxCounter.in = many('box', 71); s.stations.counter.in = many('grill', 75);
+  s.stations.boxCounter.in = many('box', 131); s.stations.counter.in = many('grill', 135);
   const r = deserialize(serialize(s, meat), meat);
   assert.ok(r, '저장을 읽는다');
-  assert.deepEqual([r.money, r.stations.boxCounter.in.length, r.stations.counter.in.length], [500, 60, 60]);
+  assert.deepEqual([r.money, r.stations.boxCounter.in.length, r.stations.counter.in.length], [500, 120, 120]);
 });
