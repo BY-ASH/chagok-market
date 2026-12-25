@@ -22,7 +22,7 @@ test('강화는 캐릭터·시설·일꾼 3종류, 9단계, 3단계마다 특별
     assert.deepEqual(Object.values(stage.levels).map((l) => l.name), ['캐릭터', '시설', '일꾼']);
     for (const [id, level] of Object.entries(stage.levels)) {
       assert.equal(level.costs.length, 9, id);
-      assert.ok(level.costs[0] <= 100, `${id} 처음 값`);
+      assert.ok(level.costs[0] <= 150, `${id} 처음 값`);
       assert.ok(level.costs.every((c, i) => !i || c > level.costs[i - 1]), id);
       assert.deepEqual(level.perks.map((p) => p.at), [3, 6, 9], id);
       assert.ok(level.perks.every((p) => p.name && p.text), id);

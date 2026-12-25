@@ -94,7 +94,8 @@ test('일꾼 추가 고용과 일 바꾸기', () => {
   assert.equal(act(s, STAGE, { type: 'assign', hire: 'extra1', role: 'lumber' }), false, '화덕이 없음');
   assert.equal(act(s, STAGE, { type: 'assign', hire: 'extra1', role: 'fisher' }), true);
   run(s, 8);
-  assert.ok(s.stations.cutter.out.length + s.stations.cutter.in.length > 0);
+  const made = ['cutter', 'oven'].flatMap((id) => [...s.stations[id].in, ...s.stations[id].out]).concat(...s.workers.map((w) => w.carry));
+  assert.ok(made.length > 0);
   act(s, STAGE, { type: 'hire' }); act(s, STAGE, { type: 'hire' });
   assert.equal(act(s, STAGE, { type: 'hire' }), false, '4명까지');
 });

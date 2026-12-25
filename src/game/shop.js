@@ -55,9 +55,9 @@ export function updateShop(state, stage, dt, events) {
       events.push('finale');
       return;
     }
-    const big = Object.entries(stage.finale)
-      .filter(([want]) => counterOpen(state, want))
-      .map(([want, qty]) => ({ id: state.nextId++, want, qty, vip: true, look: 0, wait: 0, finale: true }));
+    const list = Array.isArray(stage.finale) ? stage.finale : Object.entries(stage.finale).map(([want, qty]) => ({ want, qty }));
+    const big = list.filter(({ want }) => counterOpen(state, want))
+      .map((entry) => ({ id: state.nextId++, ...entry, vip: true, look: 0, wait: 0, finale: true }));
     state.customers.unshift(...big);
     events.push('finale');
   }

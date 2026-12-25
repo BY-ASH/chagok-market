@@ -7,10 +7,10 @@ import { readProgress, finishStage, isUnlocked, starsFor } from '../src/game/pro
 import { tip } from '../src/game/hint.js';
 import { loadSave, writeSave, loadProgress } from '../src/game/storage.js';
 
-test('스테이지는 10개, 지금은 2번까지 플레이', () => {
+test('스테이지는 10개, 지금은 4번까지 플레이', () => {
   assert.equal(STAGES.length, 10);
   assert.deepEqual(STAGES.map((s) => s.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.deepEqual(STAGES.filter((s) => s.data).map((s) => s.id), ['fish', 'meat']);
+  assert.deepEqual(STAGES.filter((s) => s.data).map((s) => s.id), ['fish', 'meat', 'gem', 'bakery']);
   assert.deepEqual(STAGES.slice(0, 3).map((s) => s.name), ['생선 가게', '고기 식당', '보석 공방']);
   assert.equal(stageById('fish').data, STAGE);
   assert.equal(stageById('meat').data.stroll.previous, STAGE);

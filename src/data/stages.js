@@ -1,13 +1,15 @@
 // 스테이지 목록. data가 있는 것만 플레이할 수 있다
 import { STAGE as fish } from './stage-fish.js';
 import { STAGE as meat } from './stage-meat.js';
+import { STAGE as gem } from './stage-gem.js';
+import { STAGE as bakery } from './stage-bakery.js';
 import { strollTo } from './stroll.js';
 
 const list = [
   ['fish', '생선 가게', '🐟', fish],
   ['meat', '고기 식당', '🍖', meat],
-  ['gem', '보석 공방', '💎'],
-  ['bakery', '빵집', '🍞'],
+  ['gem', '보석 공방', '💎', gem],
+  ['bakery', '빵집', '🍞', bakery],
   ['juice', '과일 주스', '🍊'],
   ['cheese', '치즈 목장', '🧀'],
   ['honey', '꿀 상점', '🍯'],

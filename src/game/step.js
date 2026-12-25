@@ -3,12 +3,36 @@ import { updateSales } from './sales.js';
 import { updateShop } from './shop.js';
 import { updateWorkers } from './workers.js';
 import { updateSkill } from './skill.js';
-import { skillActive } from './stations.js';
+import { inZone, skillActive } from './stations.js';
 import { boost } from './boost.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_DT = 0.1;
 const WIDE = 13.5;
+
+const CART_SPEED = 14;
+
+// 광산 수레: 정류장에 잠깐 서 있으면 반대편으로 실려 간다
+function cart(state, stage, dt) {
+  if (!stage.cart) return false;
+  const p = state.player;
+  if (state.ride) {
+    const to = stage.cart[state.ride.to];
+    const dx = to.x - p.x;
+    const dz = to.z - p.z;
+    const far = Math.hypot(dx, dz);
+    const move = Math.min(far, CART_SPEED * dt);
+    if (far > 0.01) { p.x += (dx / far) * move; p.z += (dz / far) * move; p.dir = Math.atan2(dx, dz); }
+    if (far - move <= 0.01) { state.ride = null; state.cartLock = true; }
+    return true;
+  }
+  const stop = stage.cart.findIndex((zone) => inZone(p, zone));
+  if (stop < 0) { state.cartLock = false; state.cartWait = 0; return false; }
+  if (state.cartLock) return false;
+  state.cartWait = (state.cartWait ?? 0) + dt;
+  if (state.cartWait >= 0.4) { state.ride = { to: 1 - stop }; state.cartWait = 0; }
+  return false;
+}
 
 function movePlayer(state, stage, { dx, dz }, dt) {
   const length = Math.hypot(dx, dz);
@@ -40,7 +64,7 @@ function movePlayer(state, stage, { dx, dz }, dt) {
 export function step(state, stage, input, dt) {
   dt = Math.min(dt, MAX_DT);
   const events = [];
-  movePlayer(state, stage, input, dt);
+  if (!cart(state, stage, dt)) movePlayer(state, stage, input, dt);
   updateSkill(state, stage, input, dt, events);
   updateWorkers(state, stage, dt, events);
   updateStations(state, stage, dt, events);

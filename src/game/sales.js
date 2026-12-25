@@ -2,16 +2,21 @@ import { random } from './state.js';
 import { COUNTERS, has, inZone, repeat, skillActive } from './stations.js';
 import { updateHall } from './hall.js';
 import { boost } from './boost.js';
+import { baseOf, isHot, matches, plain } from './items.js';
 
 const EPS = 1e-9;
 const LOOKS = 5;
 const VIP_RATE = 0.08;
 
-// 판매가, 강화, 화덕, 손님 부르기를 모두 반영한 값
+// 손님이 몰리는 스킬 (손님 부르기, 고소한 향기)
+const flocking = (state, stage) => state.skill.active > 0 && (state.skillId === 'call' || Boolean(stage.skills[state.skillId]?.flock));
+const pick = (state, list) => list[Math.floor(random(state) * list.length)];
+
+// 판매가, 강화, 화덕, 갓 구움, 손님 부르기를 모두 반영한 값
 function valueOf(state, stage, item, customer) {
   const rate = stage.prices_modes[state.price].value * boost(state).value
-    * (state.fork === 'charcoal' ? 1.15 : 1) * (skillActive(state, 'call') ? stage.skills.call.factor : 1);
-  return Math.round(stage.prices[item] * rate) * (customer.vip ? 2 : 1);
+    * (state.fork === 'charcoal' ? 1.15 : 1) * (flocking(state, stage) ? stage.skills[state.skillId].factor : 1) * (isHot(item) ? stage.batch.value : 1);
+  return Math.round(stage.prices[plain(baseOf(item))] * rate) * (customer.vip ? 2 : 1);
 }
 
 export function newOrder(state, stage, want) {
@@ -20,7 +25,12 @@ export function newOrder(state, stage, want) {
   want ??= has(state, 'packer') && random(state) < 0.4 ? 'box' : 'grill';
   const scale = stage?.prices_modes[state.price].qty ?? 1;
   const qty = Math.max(1, Math.round((min + Math.floor(random(state) * (max - min + 1))) * scale));
-  return { id: state.nextId++, want, qty, vip: random(state) < VIP_RATE, look: Math.floor(random(state) * LOOKS) };
+  const order = { id: state.nextId++, want, qty, vip: random(state) < VIP_RATE, look: Math.floor(random(state) * LOOKS) };
+  // 색 주문. 맨 첫 손님은 빨강
+  if (stage?.colors) order.color = !state.stats.sold && !state.customers.length ? stage.colors[0] : pick(state, stage.colors);
+  if (stage?.hurry && random(state) < stage.hurry.rate) order.hurry = true;
+  if (stage?.loyal && random(state) < stage.loyal.rate) order.loyal = true;
+  return order;
 }
 
 function arrive(state, stage, dt) {
@@ -29,7 +39,7 @@ function arrive(state, stage, dt) {
     && state.customers.filter((customer) => customer.want === c.want).length < stage.limits.queue).map((c) => c.want);
   if (!open.length) { state.arrive = 0; return; }
   state.arrive += dt;
-  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1) / boost(state).arrive;
+  const pace = stage.prices_modes[state.price].arrive * (flocking(state, stage) ? 1 / 3 : 1) / boost(state).arrive;
   if (state.arrive < stage.times.arrive * pace - EPS) return;
   state.arrive = 0;
   const order = newOrder(state, stage);
@@ -46,7 +56,9 @@ export function finish(state, stage, customer, events, leaves = true) {
   state.combo = state.comboLeft > 0 ? state.combo + 1 : 1;
   state.comboLeft = rule.comboGap;
   const fast = (customer.wait ?? 0) <= rule.base + customer.ordered * rule.each;
-  const rate = (fast ? rule.fast : 0) + Math.min(state.combo - 1, rule.comboMax) * rule.comboStep;
+  let rate = (fast ? rule.fast : 0) + Math.min(state.combo - 1, rule.comboMax) * rule.comboStep;
+  if (customer.hurry && (customer.wait ?? 0) <= stage.hurry.seconds) rate += stage.hurry.bonus;
+  if (customer.loyal) { rate += Math.min(state.loyal, stage.loyal.max) * stage.loyal.bonus; state.loyal += 1; }
   const bonus = Math.round(customer.paid * rate);
   state.cash += bonus;
   if (leaves) state.customers.splice(state.customers.indexOf(customer), 1);
@@ -64,7 +76,8 @@ function rush(state, stage, dt, events) {
   state.rushTimer += dt;
   if (state.rushTimer < stage.rush.every - EPS) return;
   state.rushTimer = 0;
-  state.customers.unshift({ id: state.nextId++, want: 'grill', qty: stage.rush.qty, vip: true, look: 1, wait: 0, rush: true });
+  const color = stage.colors && { color: pick(state, stage.colors) };
+  state.customers.unshift({ id: state.nextId++, want: 'grill', qty: stage.rush.qty, vip: true, look: 1, wait: 0, rush: true, ...color });
   events.push('rush');
 }
 
@@ -86,12 +99,14 @@ function serve(state, stage, dt, events, { id, want, needs }) {
   const counter = state.stations[id];
   const { zone } = stage.stations[id];
   const first = front(state, want);
-  if (first) first.wait = (first.wait ?? 0) + dt;
+  for (const c of state.customers) if (c.want === want && (c === first || c.hurry)) c.wait = (c.wait ?? 0) + dt;
   if (!clerkAt(state, zone) && !inZone(state.player, zone)) { counter.timer = 0; return; }
   counter.timer = repeat(counter.timer, dt, stage.times.serve, () => {
-    const customer = front(state, want);
-    if (!customer || !counter.in.length) return false;
-    sellTo(state, stage, customer, counter.in.shift(), events);
+    // 줄에서 살 수 있는 것이 있는 손님부터
+    const customer = state.customers.find((c) => c.want === want && counter.in.some((item) => matches(item, c)));
+    if (!customer) return false;
+    const [item] = counter.in.splice(counter.in.findIndex((one) => matches(one, customer)), 1);
+    sellTo(state, stage, customer, item, events);
     if (customer.qty <= 0) finish(state, stage, customer, events);
     return true;
   });

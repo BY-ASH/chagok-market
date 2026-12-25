@@ -1,14 +1,20 @@
-import { COUNTERS, MACHINES, canHold, carryLimit, counterFor, groupOf, has, inZone } from './stations.js';
+import { COUNTERS, MACHINES, canHold, carryLimit, counterFor, fits, groupOf, has, inZone, made } from './stations.js';
+import { baseOf, colorOf, cool, plain, sourcesOf } from './items.js';
+import { neediest } from './workers.js';
 import { available, remaining } from './shop.js';
 import { guestAt } from './hall.js';
 
-const stockOf = (state, want) => state.stations[want === 'box' ? 'boxCounter' : 'counter'].in.length;
+const pileOf = (state, want) => state.stations[want === 'box' ? 'boxCounter' : 'counter'].in;
+const stockOf = (state, want, color) => pileOf(state, want).filter((item) => !color || colorOf(item) === color).length;
 
-const boxShort = (state) => {
+const boxShort = (state, stage) => {
   const front = state.customers.find((c) => c.want === 'box');
   if (!has(state, 'packer') || !front) return false;
+  // 구이 단체 손님이 기다리면 구이가 먼저
+  if (stage.batch && !front.finale && state.customers.find((c) => c.want === 'grill')?.finale) return false;
   const { packer } = state.stations;
-  return stockOf(state, 'box') + packer.out.length + packer.in.length < front.qty;
+  const mine = (list) => list.filter((item) => !front.color || colorOf(item) === front.color).length;
+  return stockOf(state, 'box', front.color) + mine(packer.out) + mine(packer.in) < front.qty;
 };
 
 const nearest = (from, spots) => spots.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? null;
@@ -27,14 +33,15 @@ function dropFor(state, stage, item) {
   const places = stage.stations;
   const max = stage.limits.pile;
   const into = (pile, zone) => (pile.length < max ? zone : null);
-  if (item === 'fish') return into(stations.cutter.in, places.cutter.in);
-  if (item === 'wood') return state.wood < max ? places.oven.wood : null;
-  if (item === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
-  if (item === 'cut' || item === 'sea') return into(stations.oven.in, places.oven.in);
+  const base = plain(baseOf(item));
+  if (base === 'fish') return into(stations.cutter.in, places.cutter.in);
+  if (base === 'wood') return state.wood < max ? places.oven.wood : null;
+  if (base === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
+  if (base === 'cut' || base === 'sea') return into(stations.oven.in, places.oven.in);
   const table = tableFor(state, stage, groupOf(item));
   if (table) return table;
-  if (groupOf(item) === 'grill' && boxShort(state) && stations.packer.in.length < max) return places.packer.in;
-  return stockOf(state, groupOf(item)) < max ? counterSpot(state, stage, counterFor(item).id, true) : null;
+  if (groupOf(item) === 'grill' && boxShort(state, stage) && stations.packer.in.length < max) return places.packer.in;
+  return fits(pileOf(state, groupOf(item)), item, max) ? counterSpot(state, stage, counterFor(item).id, true) : null;
 }
 
 // 안내 화살표가 가리킬 칸
@@ -56,13 +63,13 @@ export function nextHint(state, stage) {
   if (player.carry.length) {
     // 담는 중이면 가득 찰 때까지 머문다
     const sources = [
-      ['fish', places.fishing.zone, true],
+      ...sourcesOf(stage).map(({ id, item }) => [item, places[id].zone, true]),
       ['wood', places.tree.zone, has(state, 'wood')],
       // 아직 만들고 있으면 조금만 들고 떠나지 않고 기다린다
-      ...MACHINES.filter((m) => !m.needs || has(state, m.needs)).map(({ id, makes }) => [stations[id].out[0] ?? makes[stations[id].in[0]], places[id].zone]),
+      ...MACHINES.filter((m) => !m.needs || has(state, m.needs)).map((m) => [stations[m.id].out[0] ?? made(m, stations[m.id].batch?.[0] ?? stations[m.id].in[0]), places[m.id].zone]),
       ...(stage.tables ? COUNTERS.filter(({ id }) => player.visit === id && !player.dropping).map(({ id }) => [stations[id].in[0], places[id].out]) : []),
     ];
-    const here = sources.find(([item, zone, open = !!item]) => open && player.carry.includes(item) && inZone(player, zone) && canHold(player.carry, item, limit));
+    const here = sources.find(([item, zone, open = !!item]) => open && item && player.carry.some((held) => cool(held) === cool(item)) && inZone(player, zone) && canHold(player.carry, item, limit));
     if (here) return here[1];
     for (const item of new Set(player.carry)) {
       const zone = dropFor(state, stage, item);
@@ -74,17 +81,19 @@ export function nextHint(state, stage) {
   const cashier = state.workers.some((w) => w.role === 'cashier');
   // 손님이 기다리고 물건도 있는 판매대 (점원이 없는 곳)
   const staffed = (c) => (stage.tables ? state.workers.some((w) => w.role === 'clerk') : has(state, c.id === 'counter' ? 'clerk' : 'clerk2'));
-  const waiting = COUNTERS.find((c) => !staffed(c) && stockOf(state, c.want)
-    && state.customers.some((customer) => customer.want === c.want && customer.eat === undefined));
+  const waiting = COUNTERS.find((c) => !staffed(c)
+    && state.customers.some((customer) => customer.want === c.want && customer.eat === undefined && stockOf(state, c.want, customer.color)));
   if (waiting) return counterSpot(state, stage, waiting.id, !stage.tables);
   if (!cashier && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
   if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
-  if (stations.packer.out.length && stockOf(state, 'box') < max) return places.packer.out;
-  if (stations.oven.out.length && (boxShort(state) || stockOf(state, 'grill') < max)) return places.oven.out;
+  // 놓을 데가 있는 것만 가지러 간다
+  const usable = (pile, want) => pile.some((item) => fits(pileOf(state, want), item, max));
+  if (usable(stations.packer.out, 'box')) return places.packer.out;
+  if (stations.oven.out.length && (boxShort(state, stage) || usable(stations.oven.out, 'grill'))) return places.oven.out;
   if (stations.season.out.length && !has(state, 'belt2') && stations.oven.in.length < max) return places.season.out;
   if (stations.cutter.out.length && !has(state, 'belt1') && stations.oven.in.length < max) return places.cutter.out;
   if (!cashier && state.cash) return places.cash.zone;
-  if (stations.cutter.in.length < max) return places.fishing.zone;
+  if (stations.cutter.in.length < max) return places[neediest(state, stage).id].zone;
   return places.counter.zone;
 }
 

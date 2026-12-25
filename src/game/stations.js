@@ -1,8 +1,9 @@
 import { boost } from './boost.js';
+import { COLOR_CAP, baseOf, colorOf, cool, groupOf, isHot, plain, sourcesOf, tint } from './items.js';
+
+export { groupOf };
 
 const EPS = 1e-9;
-
-export const groupOf = (item) => (item === 'seagrill' ? 'grill' : item === 'seabox' ? 'box' : item);
 
 export const MACHINES = [
   { id: 'cutter', time: 'cut', makes: { fish: 'cut' } },
@@ -16,7 +17,13 @@ export const COUNTERS = [
   { id: 'boxCounter', want: 'box', accepts: ['box', 'seabox'], needs: 'packer' },
 ];
 export const counterOpen = (state, want) => COUNTERS.some((c) => c.want === want && (!c.needs || state.owned.includes(c.needs)));
-export const counterFor = (item) => COUNTERS.find((c) => c.accepts.includes(item));
+const accepted = (accepts, item) => accepts.includes(plain(baseOf(item)));
+export const counterFor = (item) => COUNTERS.find((c) => accepted(c.accepts, item));
+// 시설에서 나오는 것. 색은 그대로 남는다
+export const made = ({ makes }, item) => (item === undefined ? undefined : tint(makes[plain(baseOf(item))], colorOf(item)));
+export const sameColor = (pile, item) => pile.filter((other) => groupOf(other) === groupOf(item) && colorOf(other) === colorOf(item)).length;
+// 색이 있는 것은 판매대에서 한 색이 COLOR_CAP개까지만
+export const fits = (pile, item, max) => pile.length < max && (!colorOf(item) || sameColor(pile, item) < COLOR_CAP);
 const FISH_PER_WOOD = 10;
 
 export const skillActive = (state, id) => state.skillId === id && state.skill.active > 0;
@@ -57,13 +64,11 @@ export function canHold(carry, item, limit) {
   return groups.has(groupOf(item)) || groups.size < 2;
 }
 
-// 받는 종류 중 맨 위의 것을 더미로 옮긴다. 자리는 max개 (perGroup이면 종류 묶음마다 max개)
-export function give(carry, pile, accepts, max, perGroup = false) {
+// 받는 종류 중 맨 위의 것을 더미로 옮긴다
+export function give(carry, pile, accepts, max) {
   for (let i = carry.length - 1; i >= 0; i--) {
     const item = carry[i];
-    if (!accepts.includes(item)) continue;
-    const used = perGroup ? pile.filter((other) => groupOf(other) === groupOf(item)).length : pile.length;
-    if (used >= max) continue;
+    if (!accepted(accepts, item) || !fits(pile, item, max)) continue;
     carry.splice(i, 1);
     pile.push(item);
     return true;
@@ -71,25 +76,54 @@ export function give(carry, pile, accepts, max, perGroup = false) {
   return false;
 }
 
-export function take(carry, pile, limit) {
-  if (!pile.length || !canHold(carry, pile[0], limit)) return false;
-  carry.push(pile.shift());
+// index번째를 든다. as로 바꿔 들 수 있다 (일꾼이 들면 갓 구움이 식는다)
+export function take(carry, pile, limit, index = 0, as = (item) => item) {
+  if (index < 0 || index >= pile.length || !canHold(carry, pile[index], limit)) return false;
+  carry.push(as(pile.splice(index, 1)[0]));
   return true;
 }
 
-function runMachines(state, stage, dt) {
+// 빵 오븐: 여러 개를 한꺼번에 굽는다. 막 나온 것은 잠깐 '갓 구움'
+function bake(state, stage, spec, dt, events) {
+  const oven = state.stations.oven;
+  const { size, fresh } = stage.batch;
+  oven.fresh = Math.max(0, oven.fresh - dt);
+  if (!oven.fresh && oven.out.some(isHot)) oven.out = oven.out.map(cool);
+  if (!oven.batch.length) {
+    // 갓 구운 것이 남아 있으면 다음 판은 기다린다
+    if (oven.out.some(isHot) || !oven.in.length || oven.out.length + size > stage.limits.pile) { oven.timer = 0; return; }
+    oven.batch = oven.in.splice(0, size);
+  }
+  oven.timer += dt;
+  if (oven.timer < machineTime(state, stage, spec) * oven.batch.length - EPS) return;
+  for (const item of oven.batch) {
+    oven.out.push(`hot${made(spec, item)}`);
+    burn(state);
+  }
+  oven.batch = [];
+  oven.timer = 0;
+  oven.fresh = fresh;
+  events.push('ready');
+}
+
+// 큰 화덕은 10개에 장작 1개를 쓴다
+function burn(state) {
+  if (bigFire(state) && ++state.burned >= FISH_PER_WOOD) { state.burned = 0; state.wood -= 1; }
+}
+
+function runMachines(state, stage, dt, events) {
   for (const spec of MACHINES) {
-    const { id, needs, makes } = spec;
+    const { id, needs } = spec;
     if (needs && !has(state, needs)) continue;
+    if (id === 'oven' && stage.batch) { bake(state, stage, spec, dt, events); continue; }
     const machine = state.stations[id];
     const busy = () => machine.in.length && machine.out.length < stage.limits.pile;
     if (!busy()) { machine.timer = 0; continue; }
     machine.timer += dt;
     while (busy() && machine.timer >= machineTime(state, stage, spec) - EPS) {
       machine.timer -= machineTime(state, stage, spec);
-      machine.out.push(makes[machine.in.shift()]);
-      // 큰 화덕은 생선 10마리에 장작 1개를 쓴다
-      if (id === 'oven' && bigFire(state) && ++state.burned >= FISH_PER_WOOD) { state.burned = 0; state.wood -= 1; }
+      machine.out.push(made(spec, machine.in.shift()));
+      if (id === 'oven') burn(state);
     }
   }
 }
@@ -118,7 +152,7 @@ function playerTask(state, stage) {
     // 식당의 배식대는 집을 수도 있다. 칸에 들어올 때 들고 있었으면 놓기만, 아니면 집기만 한다
     if (player.visit !== id) {
       player.visit = id;
-      player.dropping = !places[id].out || player.carry.some((item) => accepts.includes(item));
+      player.dropping = !places[id].out || player.carry.some((item) => accepted(accepts, item));
     }
     return () => (player.dropping ? give(player.carry, stations[id].in, accepts, max) && 'put' : taken(stations[id].in));
   }
@@ -155,7 +189,7 @@ export function updateStations(state, stage, dt, events) {
     player.timer = stage.times.transfer;
   }
   const boost = skillActive(state, 'volley') ? stage.skills.volley.factor : 1;
-  gather(state, stage, dt, events, { station: 'fishing', item: 'fish', time: 'catch', count: catchCount(state) * boost });
+  for (const { id, item } of sourcesOf(stage)) gather(state, stage, dt, events, { station: id, item, time: 'catch', count: catchCount(state) * boost });
   if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 2 });
-  runMachines(state, stage, dt);
+  runMachines(state, stage, dt, events);
 }

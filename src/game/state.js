@@ -1,5 +1,5 @@
 export function createState(stage, seed = 1) {
-  return {
+  const state = {
     money: 0,
     cash: 0,
     player: { x: stage.start.x, z: stage.start.z, dir: 0, carry: [], timer: 0, visit: null, dropping: false },
@@ -7,7 +7,7 @@ export function createState(stage, seed = 1) {
       fishing: { timer: 0 },
       cutter: { in: [], out: [], timer: 0 },
       season: { in: [], out: [], timer: 0 },
-      oven: { in: [], out: [], timer: 0 },
+      oven: { in: [], out: [], timer: 0, batch: [], fresh: 0 },
       packer: { in: [], out: [], timer: 0 },
       tree: { timer: 0 },
       counter: { in: [], timer: 0 },
@@ -32,6 +32,9 @@ export function createState(stage, seed = 1) {
     payLock: null,
     rushTimer: 0,
     combo: 0,
+    loyal: 0, // 이어서 챙긴 단골 수
+    ride: null, // 수레를 타고 가는 곳
+    cartLock: false,
     comboLeft: 0,
     owned: [],
     paid: {},
@@ -40,6 +43,8 @@ export function createState(stage, seed = 1) {
     done: false,
     rng: seed >>> 0,
   };
+  for (const { id } of stage.sources ?? []) state.stations[id] ??= { timer: 0 };
+  return state;
 }
 
 // 저장에 함께 담기도록 난수 상태를 state에 둔다 (mulberry32)

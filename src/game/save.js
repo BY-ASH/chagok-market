@@ -1,30 +1,44 @@
 import { createState } from './state.js';
 import { fillPin } from './shop.js';
 import { boost } from './boost.js';
+import { tinted } from './items.js';
 
 const PILES = ['cutter', 'season', 'oven', 'packer'];
-const ACCEPTS = { cutter: ['fish'], season: ['cut'], oven: ['cut', 'sea'], packer: ['grill', 'seagrill'] };
-const MAKES = { cutter: ['cut'], season: ['sea'], oven: ['grill', 'seagrill'], packer: ['box', 'seabox'] };
-const SELLABLE = ['grill', 'seagrill', 'box', 'seabox'];
-const ITEMS = ['fish', 'cut', 'sea', ...SELLABLE, 'wood'];
 const WORKERS = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
 const JOBS = ['load', 'unload', 'counter', 'boxCounter', 'oven', 'packer', 'season'];
-const BOXES = ['box', 'seabox'];
+
+// 스테이지에서 나올 수 있는 물건 (색, 갓 구움 포함)
+function kinds(stage) {
+  const of = (...bases) => tinted(stage, bases);
+  const hot = stage.batch ? ['hotgrill', 'hotseagrill'] : [];
+  const boxes = of('box', 'seabox');
+  const sellable = [...of('grill', 'seagrill', ...hot), ...boxes];
+  return {
+    boxes, sellable,
+    items: [...of('fish', 'cut', 'sea'), ...sellable, 'wood'],
+    accepts: { cutter: of('fish'), season: of('cut'), oven: of('cut', 'sea'), packer: of('grill', 'seagrill', ...hot) },
+    makes: { cutter: of('cut'), season: of('sea'), oven: of('grill', 'seagrill', ...hot), packer: boxes },
+  };
+}
 
 export function serialize(state, stage) {
   const { money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng } = state;
   const stations = { counter: { in: state.stations.counter.in }, boxCounter: { in: state.stations.boxCounter.in } };
   for (const id of PILES) stations[id] = { in: state.stations[id].in, out: state.stations[id].out };
+  // 오븐 속에서 굽던 것은 다시 굽는다
+  stations.oven = { ...stations.oven, in: [...state.stations.oven.batch, ...stations.oven.in] };
   const workers = state.workers.map(({ hire, role, x, z, carry, job }) => ({ hire, role, x, z, carry, job }));
   const { pins, price, skillId, levels, fork, hired } = state;
   const tables = state.tables.map((table) => table.dirty);
-  return JSON.stringify({ v: 2, tables, pending: state.pending, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, fork, hired });
+  return JSON.stringify({ v: 2, tables, pending: state.pending, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, fork, hired, loyal: state.loyal });
 }
 
 const count = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
 const pile = (list, allowed, max) => Array.isArray(list) && list.length <= max && list.every((item) => allowed.includes(item));
-const worker = (w, most) => WORKERS.includes(w.role) && (w.hire === undefined || WORKERS.includes(w.hire) || /^extra[1-4]$/.test(w.hire)) && JOBS.includes(w.job) && Number.isFinite(w.x) && Number.isFinite(w.z) && pile(w.carry, ITEMS, most);
+const worker = (w, most, items) => WORKERS.includes(w.role) && (w.hire === undefined || WORKERS.includes(w.hire) || /^extra[1-4]$/.test(w.hire)) && JOBS.includes(w.job) && Number.isFinite(w.x) && Number.isFinite(w.z) && pile(w.carry, items, most);
 const customer = (c, owned, stage) => (c.want === 'grill' || (c.want === 'box' && owned.includes('packer')))
+  && (stage.colors ? stage.colors.includes(c.color) : c.color === undefined)
+  && [c.hurry, c.loyal].every((flag) => flag === undefined || typeof flag === 'boolean')
   && count(c.qty, 99) && (c.qty >= 1 || c.eat !== undefined) && (c.eat === undefined || (Number.isFinite(c.eat) && c.eat >= 0))
   && [c.wait, c.paid, c.ordered].every((n) => n === undefined || (Number.isFinite(n) && n >= 0)) && count(c.id) && count(c.look, 4) && typeof c.vip === 'boolean';
 
@@ -39,7 +53,7 @@ function seats(d, stage) {
 }
 
 // 저장해 둔 손님 정보만 골라 담는다
-const guest = ({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat }) => JSON.parse(JSON.stringify({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat }));
+const guest = ({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat, color, hurry, loyal }) => JSON.parse(JSON.stringify({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat, color, hurry, loyal }));
 
 // 고른 것들. 옛 저장에는 없으면 기본값
 function choices(d, stage) {
@@ -50,7 +64,8 @@ function choices(d, stage) {
     && (d.levels === undefined || Object.entries(d.levels).every(([id, n]) => count(n, stage.levels[id]?.costs.length ?? 8)))
     && (d.fork === undefined || d.fork === null || d.fork === 'charcoal' || d.fork === 'turbo')
     && (d.hired === undefined || count(d.hired, stage.hire.length))
-    && (d.stats.rush === undefined || count(d.stats.rush));
+    && (d.stats.rush === undefined || count(d.stats.rush))
+    && (d.loyal === undefined || count(d.loyal));
   return ok;
 }
 
@@ -65,17 +80,19 @@ export function deserialize(text, stage) {
     const d = JSON.parse(text);
     const max = stage.limits.pile;
     const workers = d.workers ?? [];
+    const { items, boxes, sellable, accepts, makes } = kinds(stage);
+    const extra = (id) => (id === 'oven' ? stage.batch?.size ?? 0 : 0);
     const carried = stage.limits.carry.at(-1) + boost({ levels: { me: stage.levels.me.costs.length } }).carry; // 캐릭터 강화
     const ok = d.v === 2 && (d.stage ?? 'fish') === stage.id && choices(d, stage)
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
-      && Array.isArray(d.owned) && pile(d.carry, ITEMS, carried)
-      && pile(d.stations.counter.in, SELLABLE, max * 2) && pile(d.stations.boxCounter?.in ?? [], BOXES, max * 2)
-      && PILES.every((id) => pile(d.stations[id].in, ACCEPTS[id], max) && pile(d.stations[id].out, MAKES[id], max))
+      && Array.isArray(d.owned) && pile(d.carry, items, carried)
+      && pile(d.stations.counter.in, sellable, max * 2) && pile(d.stations.boxCounter?.in ?? [], boxes, max * 2)
+      && PILES.every((id) => pile(d.stations[id].in, accepts[id], max + extra(id)) && pile(d.stations[id].out, makes[id], max))
       && Array.isArray(d.customers) && seats(d, stage) && (Boolean(stage.tables) || ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
-        && d.customers.filter((c) => c.want === want && c.finale).length <= 1))
+        && d.customers.filter((c) => c.want === want && c.finale).length <= (stage.colors?.length ?? 1)))
       && d.customers.every((c) => customer(c, d.owned, stage))
-      && workers.every((w) => worker(w, carried));
+      && workers.every((w) => worker(w, carried, items));
     if (!ok) return null;
     const state = createState(stage, d.rng);
     const known = stage.shop.map((item) => item.id);
@@ -90,6 +107,7 @@ export function deserialize(text, stage) {
       stats: { sold: d.stats.sold, seconds: d.stats.seconds, rush: d.stats.rush ?? 0 },
       price: d.price ?? 'normal', skillId: d.skillId ?? state.skillId, fork: d.fork ?? null, hired: d.hired ?? 0,
       levels: levelsFrom(state.levels, d.levels ?? {}),
+      loyal: d.loyal ?? 0,
     });
     if (d.pins) state.pins = d.pins.map((id) => (owned.includes(id) ? null : id));
     if (!d.pins) state.pins.forEach((_, slot) => { state.pins[slot] = null; });
@@ -104,8 +122,8 @@ export function deserialize(text, stage) {
     state.player.carry = [...d.carry];
     // 예전 저장은 판매대가 하나라 도시락이 섞여 있다
     const stock = d.stations.counter.in;
-    state.stations.counter.in = stock.filter((item) => !BOXES.includes(item)).slice(0, max);
-    state.stations.boxCounter.in = [...(d.stations.boxCounter?.in ?? []), ...stock.filter((item) => BOXES.includes(item))].slice(0, max);
+    state.stations.counter.in = stock.filter((item) => !boxes.includes(item)).slice(0, max);
+    state.stations.boxCounter.in = [...(d.stations.boxCounter?.in ?? []), ...stock.filter((item) => boxes.includes(item))].slice(0, max);
     for (const id of PILES) Object.assign(state.stations[id], { in: [...d.stations[id].in], out: [...d.stations[id].out] });
     return state;
   } catch {
