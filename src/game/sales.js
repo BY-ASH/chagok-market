@@ -2,7 +2,8 @@ import { random } from './state.js';
 import { COUNTERS, has, inZone, repeat, skillActive } from './stations.js';
 import { updateHall } from './hall.js';
 import { boost } from './boost.js';
-import { baseOf, isHot, matches, plain } from './items.js';
+import { baseOf, isHot, isTop, matches, plain } from './items.js';
+import { feverOf, springOf } from './events.js';
 
 const EPS = 1e-9;
 const LOOKS = 5;
@@ -15,7 +16,9 @@ const pick = (state, list) => list[Math.floor(random(state) * list.length)];
 // 판매가, 강화, 화덕, 갓 구움, 손님 부르기를 모두 반영한 값
 function valueOf(state, stage, item, customer) {
   const rate = stage.prices_modes[state.price].value * boost(state).value
-    * (flocking(state, stage) ? stage.skills[state.skillId].factor : 1) * (isHot(item) ? stage.batch.value : 1);
+    * (flocking(state, stage) ? stage.skills[state.skillId].factor : 1) * (isHot(item) ? stage.batch.value : 1)
+    * (isTop(item) ? stage.premium : 1) * springOf(state, stage) * (feverOf(state, stage) ? stage.festival.value : 1)
+    * (customer.custom ? stage.custom.value : 1);
   return Math.round(stage.prices[plain(baseOf(item))] * rate) * (customer.vip ? 2 : 1);
 }
 
@@ -23,13 +26,15 @@ export function newOrder(state, stage, want) {
   const tiers = stage?.orders ?? [{ until: 5, min: 2, max: 5 }, { until: 11, min: 5, max: 12 }, { until: 99, min: 15, max: 40 }];
   const { min, max } = tiers.find((tier) => state.owned.length < tier.until);
   want ??= has(state, 'packer') && random(state) < 0.4 ? 'box' : 'grill';
-  const scale = stage?.prices_modes[state.price].qty ?? 1;
+  const custom = Boolean(stage?.custom) && random(state) < stage.custom.rate;
+  const scale = (stage?.prices_modes[state.price].qty ?? 1) * (custom ? stage.custom.qty : 1);
   const qty = Math.max(1, Math.round((min + Math.floor(random(state) * (max - min + 1))) * scale));
   const order = { id: state.nextId++, want, qty, vip: random(state) < VIP_RATE, look: Math.floor(random(state) * LOOKS) };
   // 색 주문. 맨 첫 손님은 빨강
   if (stage?.colors) order.color = !state.stats.sold && !state.customers.length ? stage.colors[0] : pick(state, stage.colors);
   if (stage?.hurry && random(state) < stage.hurry.rate) order.hurry = true;
   if (stage?.loyal && random(state) < stage.loyal.rate) order.loyal = true;
+  if (custom) order.custom = true;
   return order;
 }
 
@@ -39,7 +44,7 @@ function arrive(state, stage, dt) {
     && state.customers.filter((customer) => customer.want === c.want).length < stage.limits.queue).map((c) => c.want);
   if (!open.length) { state.arrive = 0; return; }
   state.arrive += dt;
-  const pace = stage.prices_modes[state.price].arrive * (flocking(state, stage) ? 1 / 3 : 1) / boost(state).arrive;
+  const pace = stage.prices_modes[state.price].arrive * (flocking(state, stage) || feverOf(state, stage) ? 1 / 3 : 1) / boost(state).arrive;
   if (state.arrive < stage.times.arrive * pace - EPS) return;
   state.arrive = 0;
   const order = newOrder(state, stage);
@@ -94,6 +99,15 @@ export function sellTo(state, stage, customer, item, events) {
   events.push('sale');
 }
 
+// 온천: 장작이 있으면 따뜻하고, 시간마다 하나씩 탄다
+function soak(state, stage, dt) {
+  if (!stage.spring || !springOf(state, stage, true)) return;
+  state.springTimer = (state.springTimer ?? 0) + dt;
+  if (state.springTimer < stage.spring.seconds - EPS) return;
+  state.springTimer = 0;
+  state.wood -= 1;
+}
+
 function serve(state, stage, dt, events, { id, want, needs }) {
   if (needs && !has(state, needs)) return;
   const counter = state.stations[id];
@@ -123,9 +137,13 @@ function collect(state, stage, events) {
 
 export function updateSales(state, stage, dt, events) {
   state.comboLeft = Math.max(0, state.comboLeft - dt);
+  const fever = feverOf(state, stage);
+  if (fever && !state.fever) events.push('festival');
+  state.fever = fever;
   if (stage.tables) {
     updateHall(state, stage, dt, events);
   } else {
+    soak(state, stage, dt);
     arrive(state, stage, dt);
     rush(state, stage, dt, events);
     for (const counter of COUNTERS) serve(state, stage, dt, events, counter);

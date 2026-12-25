@@ -10,7 +10,7 @@ import * as P from './props.js';
 import { sourcesOf } from '../game/items.js';
 import { LOOKS, VIP, COATS, OUTFITS } from './outfits.js';
 import { createDemo, stepDemo } from '../game/demo.js';
-import { COUNTERS } from '../game/stations.js';
+import { COUNTERS, MACHINES, machinesOf } from '../game/stations.js';
 import { tableCount } from '../game/hall.js';
 
 // 문틀과 여닫이문. 가까이 가면 열린다
@@ -74,12 +74,14 @@ export function createNeighbor(scene, stage, { colors, skin }) {
       return source;
     });
     for (const [id, make] of [['cutter', kit.cutter], ['season', kit.season], ['oven', kit.cooker], ['packer', kit.packer], ['counter', kit.counter], ['boxCounter', kit.box], ['tree', kit.fuel]]) add(make(), at[id].x, at[id].z);
+    const extras = machinesOf(shop).filter((m) => !MACHINES.some((base) => base.id === m.id));
+    for (const { id } of extras) add(kit[id](), at[id].x, at[id].z);
     add(M.trashBin(), at.trash.x, at.trash.z);
     if (shop.cart) add(P.rails(shop.cart));
     for (const path of Object.values(shop.belts)) add(M.belt(path));
     const tower = columns(3, 0.36, 0.1);
     const stack = (x, z, y, read) => piles.push({ read, draw: createStack(add(new THREE.Group(), x, z, y), y ? (i) => [((i % 2) - 0.5) * 0.28, Math.floor(i / 6) * 0.15, (Math.floor((i % 6) / 2) - 1) * 0.29] : tower, 60) });
-    for (const id of ['cutter', 'season', 'packer']) {
+    for (const id of ['cutter', 'season', 'packer', ...extras.map((m) => m.id)]) {
       stack(at[id].x - 0.8, at[id].z, 0.74, (s) => s.stations[id].in);
       stack(at[id].x + 0.8, at[id].z, 0.74, (s) => s.stations[id].out);
     }

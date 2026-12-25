@@ -1,4 +1,4 @@
-import { COUNTERS, MACHINES, canHold, carryLimit, counterFor, fits, groupOf, has, inZone, made } from './stations.js';
+import { COUNTERS, canHold, carryLimit, counterFor, fits, groupOf, has, inZone, firstMachine, lastMachine, linked, made, openMachines } from './stations.js';
 import { baseOf, colorOf, cool, plain, sourcesOf } from './items.js';
 import { neediest } from './workers.js';
 import { available, remaining } from './shop.js';
@@ -32,12 +32,11 @@ function dropFor(state, stage, item) {
   const { stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
-  const into = (pile, zone) => (pile.length < max ? zone : null);
   const base = plain(baseOf(item));
-  if (base === 'fish') return into(stations.cutter.in, places.cutter.in);
   if (base === 'wood') return state.wood < max ? places.oven.wood : null;
-  if (base === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
-  if (base === 'cut' || base === 'sea') return into(stations.oven.in, places.oven.in);
+  // 이것을 받는 시설 (앞에서부터, 자리가 있는 곳)
+  const takers = openMachines(state, stage).filter((m) => m.id !== 'packer' && m.makes[base]);
+  if (takers.length) return takers.map((m) => (stations[m.id].in.length < max ? places[m.id].in : null)).find(Boolean) ?? null;
   const table = tableFor(state, stage, groupOf(item));
   if (table) return table;
   const shelf = stage.limits.counter;
@@ -70,7 +69,7 @@ export function nextHint(state, stage) {
       ...sourcesOf(stage).map(({ id, item }) => [item, places[id].zone, true]),
       ['wood', places.tree.zone, has(state, 'wood')],
       // 아직 만들고 있으면 조금만 들고 떠나지 않고 기다린다
-      ...MACHINES.filter((m) => !m.needs || has(state, m.needs)).map((m) => [stations[m.id].out[0] ?? made(m, stations[m.id].batch?.[0] ?? stations[m.id].in[0]), places[m.id].zone]),
+      ...openMachines(state, stage).map((m) => [stations[m.id].out[0] ?? made(m, stations[m.id].batch?.[0] ?? stations[m.id].in[0]), places[m.id].zone]),
       ...(stage.tables ? COUNTERS.filter(({ id }) => player.visit === id && !player.dropping).map(({ id }) => [stations[id].in[0], places[id].out]) : []),
     ];
     const here = sources.find(([item, zone, open = !!item]) => open && item && player.carry.some((held) => cool(held) === cool(item)) && inZone(player, zone) && canHold(player.carry, item, limit));
@@ -93,11 +92,15 @@ export function nextHint(state, stage) {
   // 놓을 데가 있는 것만 가지러 간다
   const usable = (pile, want) => pile.some((item) => fits(pileOf(state, want), item, stage.limits.counter));
   if (usable(stations.packer.out, 'box')) return places.packer.out;
-  if (stations.oven.out.length && (boxShort(state, stage) || usable(stations.oven.out, 'grill'))) return places.oven.out;
-  if (stations.season.out.length && !has(state, 'belt2') && stations.oven.in.length < max) return places.season.out;
-  if (stations.cutter.out.length && !has(state, 'belt1') && stations.oven.in.length < max) return places.cutter.out;
+  const final = lastMachine(stage).id;
+  if (stations[final].out.length && (boxShort(state, stage) || usable(stations[final].out, 'grill'))) return places[final].out;
+  const chain = openMachines(state, stage).filter((m) => m.id !== 'packer').map((m) => m.id);
+  for (let i = chain.length - 2; i >= 0; i--) {
+    const [from, to] = [chain[i], chain[i + 1]];
+    if (stations[from].out.length && !linked(state, stage, from, to) && stations[to].in.length < max) return places[from].out;
+  }
   if (!cashier && state.cash) return places.cash.zone;
-  if (stations.cutter.in.length < max) return places[neediest(state, stage).id].zone;
+  if (stations[firstMachine(stage).id].in.length < max) return places[neediest(state, stage).id].zone;
   return places.counter.zone;
 }
 
@@ -107,10 +110,10 @@ export function tip(state, stage) {
   if (state.owned.length || state.stats.sold >= 10) return '';
   const held = state.player.carry[0];
   if (held === 'fish') return tips.raw;
-  if (held === 'cut') return tips.cut;
-  if (held) return tips.cooked;
+  if (held && ['grill', 'box'].includes(groupOf(held))) return tips.cooked;
+  if (held) return tips.cut;
   if (state.cash) return tips.cash;
-  if (state.stations.oven.out.length) return tips.takeCooked;
-  if (state.stations.cutter.out.length) return tips.takeCut;
+  if (state.stations[lastMachine(stage).id].out.length) return tips.takeCooked;
+  if (state.stations[firstMachine(stage).id].out.length) return tips.takeCut;
   return tips.start;
 }

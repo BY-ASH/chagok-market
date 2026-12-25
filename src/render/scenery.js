@@ -198,7 +198,7 @@ function signboard(title, color = 0x8a5a35) {
 
 // 마당: 가로 ±8, 세로 -12.5 ~ 11.5. 걸어 다니는 곳 밖에만 꾸민다
 // 산장: 주방과 홀을 가르는 낮은 벽과 홀의 깔개, 뒤쪽의 산
-function lodge(scene) {
+function lodge(scene, deep = 0) {
   floor(scene, canvasTexture(64, (c, n) => {
     c.fillStyle = '#a8483c';
     c.fillRect(0, 0, n, n);
@@ -213,8 +213,8 @@ function lodge(scene) {
     block(g, 0xd9a066, [to - from + 0.1, 0.1, 0.34], [(from + to) / 2, 0.54, -1.3], 0.04);
   }
   for (const [x, z, s] of [[-13, -18, 1.4], [-4, -21, 1.9], [7, -19, 1.6], [15, -15, 1.1]]) {
-    part(g, 'cone', 0x7d8fb0, [7 * s, 5 * s, 6 * s], [x, 2.5 * s, z]);
-    part(g, 'cone', 0xffffff, [2.8 * s, 2 * s, 2.45 * s], [x, 4.03 * s, z]);
+    part(g, 'cone', 0x7d8fb0, [7 * s, 5 * s, 6 * s], [x, 2.5 * s, z - deep]);
+    part(g, 'cone', 0xffffff, [2.8 * s, 2 * s, 2.45 * s], [x, 4.03 * s, z - deep]);
   }
   scene.add(solid(g));
 }
@@ -270,7 +270,7 @@ function cave(scene) {
 }
 
 // 언덕: 풀밭과 꽃, 먼 풍차 언덕
-function hill(scene) {
+function hill(scene, deep = 0) {
   floor(scene, canvasTexture(256, (c, n) => {
     const random = seeded(13);
     c.fillStyle = '#8fc16a';
@@ -283,7 +283,7 @@ function hill(scene) {
     }
   }, 14, 14), 90, 90, 0, 0, -0.025);
   const g = new THREE.Group();
-  for (const [x, z, s] of [[-14, -18, 1.5], [-3, -22, 2.1], [10, -20, 1.7], [17, -13, 1.1]]) part(g, 'ball', 0x79b35a, [9 * s, 4 * s, 7 * s], [x, 0, z]);
+  for (const [x, z, s] of [[-14, -18, 1.5], [-3, -22, 2.1], [10, -20, 1.7], [17, -13, 1.1]]) part(g, 'ball', 0x79b35a, [9 * s, 4 * s, 7 * s], [x, 0, z - deep]);
   scene.add(solid(g));
 }
 
@@ -298,6 +298,7 @@ export function createScenery(scene, water = -1, style = {}, theme = {}, stroll 
   const deco = new THREE.Group();
   const back = -12.6 - deep;
   const winter = !['cave', 'hill'].includes(theme.scene); // 눈 꾸밈은 눈 오는 가게만
+  const far = (z) => (z < -10.9 ? z - deep : z); // 뒤쪽 꾸밈은 마당이 깊은 만큼 물린다
   for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, back);
   for (let z = back + 0.55; z <= 11.5; z += 0.55) {
     for (const side of [-water, water]) {
@@ -308,29 +309,29 @@ export function createScenery(scene, water = -1, style = {}, theme = {}, stroll 
   }
   if (winter) {
     [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
-      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i); });
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, pine(), x, far(z), 0.9 + (i % 3) * 0.18, i); });
     if (!blocked(-9.3)) at(deco, snowman(), -9.3, 6, 1.2, 1.1);
     if (!blocked(9.2)) at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
-    [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, barrel(), x, z, 1, i); });
-    [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, crate(), x, z, 1, i * 0.7); });
+    [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, barrel(), x, far(z), 1, i); });
+    [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, crate(), x, far(z), 1, i * 0.7); });
     [[-9, -11], [9, 9.5], [-8.9, 2], [5, -13.4], [-6, -13.2], [8.9, -5], [-9.4, 11], [3, 12.8], [-2.5, 13]]
-      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i); });
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, drift(), x, far(z), 0.8 + (i % 3) * 0.25, i); });
     if (!deep) at(deco, cabin(), 6.6, -14.4, 1, -0.15);
     if (!blocked(-10.8)) at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
   }
   // 언덕: 둥근 과일나무와 건초
   if (theme.scene === 'hill') {
     [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [8, -14], [10.5, -10], [10.4, -3], [10.6, 6], [-10.6, -1.5], [-10.4, 6], [-6, 13.5], [6, 13.8]]
-      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, roundTree(), x, z, 0.9 + (i % 3) * 0.2, i); });
-    [[9.2, -5.5], [9.6, 2.5], [-9.4, 1.5], [-9.2, -10]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, hay(), x, z, 1, i * 0.8); });
+      .forEach(([x, z], i) => { if (!blocked(x)) at(deco, roundTree(), x, far(z), 0.9 + (i % 3) * 0.2, i); });
+    [[9.2, -5.5], [9.6, 2.5], [-9.4, 1.5], [-9.2, -10]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, hay(), x, far(z), 1, i * 0.8); });
   }
   const still = new THREE.Mesh(merge(deco), painted);
   still.castShadow = still.receiveShadow = true;
   scene.add(still);
 
-  if (theme.scene === 'lodge') lodge(scene);
+  if (theme.scene === 'lodge') lodge(scene, deep);
   if (theme.scene === 'cave') cave(scene);
-  if (theme.scene === 'hill') hill(scene);
+  if (theme.scene === 'hill') hill(scene, deep);
 
   const sign = signboard(theme.title ?? '차곡상회', style.sign);
   sign.position.set(0, 0, back - 0.3);

@@ -23,7 +23,7 @@ function drawIcon(c, type, x, y, s) {
   if (style.shape === 'cart') {
     shape('#8b929e', () => { c.moveTo(-s * 0.45, -s * 0.2); c.lineTo(s * 0.45, -s * 0.2); c.lineTo(s * 0.3, s * 0.18); c.lineTo(-s * 0.3, s * 0.18); c.closePath(); });
     for (const x of [-0.2, 0.2]) shape('#39434f', () => c.arc(s * x, s * 0.3, s * 0.12, 0, 7));
-  } else if (color) {
+  } else if (color && ['ore', 'rough', 'gem', 'ring', 'box'].includes(style.shape)) {
     // 빨강 동그라미, 파랑 마름모, 초록 세모
     const gem = css(GEM[color]);
     if (color === 'r') shape(gem, () => c.arc(0, 0, s * 0.38, 0, 7));
@@ -88,6 +88,45 @@ function drawIcon(c, type, x, y, s) {
     shape(body, () => c.rect(-s / 2, -s * 0.28, s, s * 0.6));
     shape(belly, () => c.rect(-s * 0.1, -s * 0.28, s * 0.2, s * 0.6));
     shape(belly, () => c.ellipse(0, -s * 0.34, s * 0.2, s * 0.09, 0, 0, 7));
+  } else if (style.shape === 'fruit') {
+    shape(body, () => c.arc(0, s * 0.06, s * 0.36, 0, 7));
+    shape(belly, () => c.ellipse(s * 0.14, -s * 0.34, s * 0.17, s * 0.09, -0.4, 0, 7));
+  } else if (style.shape === 'slice' || style.shape === 'cookie' || style.shape === 'wheel') {
+    shape(body, () => c.arc(0, 0, s * 0.42, 0, 7));
+    shape(belly, () => c.arc(0, 0, s * 0.17, 0, 7));
+  } else if (style.shape === 'pail') {
+    shape(body, () => { c.moveTo(-s * 0.38, -s * 0.22); c.lineTo(s * 0.38, -s * 0.22); c.lineTo(s * 0.28, s * 0.4); c.lineTo(-s * 0.28, s * 0.4); c.closePath(); });
+    shape(belly, () => c.ellipse(0, -s * 0.22, s * 0.38, s * 0.11, 0, 0, 7));
+  } else if (style.shape === 'bottle') {
+    shape(body, () => c.rect(-s * 0.22, -s * 0.14, s * 0.44, s * 0.56));
+    shape(body, () => c.rect(-s * 0.09, -s * 0.36, s * 0.18, s * 0.22));
+    shape(belly, () => c.rect(-s * 0.12, -s * 0.46, s * 0.24, s * 0.1));
+  } else if (style.shape === 'jar') {
+    shape(body, () => c.ellipse(0, s * 0.1, s * 0.36, s * 0.32, 0, 0, 7));
+    shape(belly, () => c.rect(-s * 0.22, -s * 0.38, s * 0.44, s * 0.17));
+  } else if (style.shape === 'curd') {
+    for (const [dx, dy] of [[-0.26, 0.08], [0.02, 0.08], [-0.12, -0.24]]) shape(body, () => c.rect(s * dx, s * dy, s * 0.26, s * 0.26));
+    shape(belly, () => c.arc(s * 0.24, -s * 0.18, s * 0.11, 0, 7));
+  } else if (style.shape === 'cheese') {
+    shape(body, () => { c.moveTo(-s * 0.46, s * 0.3); c.lineTo(s * 0.44, -s * 0.28); c.lineTo(s * 0.44, s * 0.3); c.closePath(); });
+    for (const [dx, dy] of [[0.24, 0.12], [-0.04, 0.17], [0.26, -0.08]]) shape(belly, () => c.arc(s * dx, s * dy, s * 0.07, 0, 7));
+  } else if (style.shape === 'comb') {
+    for (const [dx, dy] of [[-0.2, -0.12], [0.2, -0.12], [0, 0.2]]) shape(body, () => { for (let i = 0; i < 6; i++) c.lineTo(s * dx + Math.cos(i * 1.047) * s * 0.22, s * dy + Math.sin(i * 1.047) * s * 0.22); c.closePath(); });
+  } else if (style.shape === 'plank') {
+    for (const dy of [-0.24, 0.06]) shape(body, () => c.rect(-s * 0.46, s * dy, s * 0.92, s * 0.2));
+  } else if (style.shape === 'chair') {
+    shape(belly, () => c.rect(-s * 0.3, -s * 0.44, s * 0.14, s * 0.86));
+    shape(body, () => c.rect(-s * 0.3, -s * 0.02, s * 0.62, s * 0.16));
+    shape(belly, () => c.rect(s * 0.18, s * 0.14, s * 0.12, s * 0.28));
+  } else if (style.shape === 'leaf') {
+    shape(body, () => c.ellipse(0, 0, s * 0.46, s * 0.24, -0.5, 0, 7));
+    c.strokeStyle = belly; c.beginPath(); c.moveTo(-s * 0.32, s * 0.18); c.lineTo(s * 0.32, -s * 0.18); c.stroke();
+  } else if (style.shape === 'cup') {
+    shape(body, () => { c.moveTo(-s * 0.34, -s * 0.18); c.lineTo(s * 0.34, -s * 0.18); c.lineTo(s * 0.22, s * 0.34); c.lineTo(-s * 0.22, s * 0.34); c.closePath(); });
+    shape(belly, () => c.ellipse(0, -s * 0.18, s * 0.34, s * 0.1, 0, 0, 7));
+  } else if (style.shape === 'skewer') {
+    c.strokeStyle = '#a87848'; c.beginPath(); c.moveTo(-s * 0.46, s * 0.3); c.lineTo(s * 0.46, -s * 0.3); c.stroke();
+    for (const [i, col] of [[-1, body], [0, belly], [1, body]]) shape(col, () => c.arc(s * i * 0.24, -s * i * 0.16, s * 0.16, 0, 7));
   } else if (style.shape === 'money') {
     shape('#3fbf55', () => c.rect(-s / 2, -s * 0.3, s, s * 0.6));
     shape('#e3ffd9', () => c.arc(0, 0, s * 0.19, 0, 7));

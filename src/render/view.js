@@ -13,7 +13,8 @@ import { STYLES, readStyle } from '../data/styles.js';
 import { readSkin } from '../data/skins.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
-import { COUNTERS } from '../game/stations.js';
+import { COUNTERS, MACHINES, bloomOf, linksOf, machinesOf } from '../game/stations.js';
+import { feverOf, springOf } from '../game/events.js';
 import { boost } from '../game/boost.js';
 import { tableCount } from '../game/hall.js';
 import { workerStats } from '../game/workers.js';
@@ -34,6 +35,7 @@ export function createView(canvas, stage, style = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xcfe3f7);
   scene.fog = new THREE.Fog(0xcfe3f7, 30, 52);
+  if (stage.theme.night) { scene.background.set(0x1d2550); scene.fog.color.set(0x1d2550); }
   const camera = new THREE.PerspectiveCamera(45, 1, 1, 90);
   const offset = new THREE.Vector3(0, 22.5, 15.4);
   // 화면이 마당 밖 빈 땅을 많이 보여 주지 않도록 시선을 가둔다
@@ -41,8 +43,9 @@ export function createView(canvas, stage, style = {}) {
   const focus = new THREE.Vector3();
   [focus.x, focus.z] = look(stage.start.x, stage.start.z);
 
-  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xc99a7a, 1.75));
-  const sun = new THREE.DirectionalLight(0xffe2bd, 2.1);
+  const night = stage.theme.night;
+  scene.add(new THREE.HemisphereLight(night ? 0x8fa4ff : 0xeaf4ff, 0xc99a7a, night ? 1.05 : 1.75));
+  const sun = new THREE.DirectionalLight(night ? 0xffc48a : 0xffe2bd, night ? 1.35 : 2.1);
   sun.position.set(-10, 16, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1536, 1536);
@@ -77,6 +80,14 @@ export function createView(canvas, stage, style = {}) {
     return source;
   });
   const cutter = add(kit.cutter(), at.cutter.x, at.cutter.z);
+  // 긴 코스에만 있는 시설
+  const extras = machinesOf(stage).filter((m) => !MACHINES.some((base) => base.id === m.id));
+  const spinning = [];
+  for (const m of extras) {
+    const model = add(kit[m.id](), at[m.id].x, at[m.id].z);
+    if (model.userData.blade) spinning.push([m.id, model.userData.blade]);
+    mark(at[m.id].zone, Object.keys(m.makes)[0], words[m.id]);
+  }
   const fire = add(kit.cooker(), at.oven.x, at.oven.z);
   add(kit.counter(), at.counter.x, at.counter.z);
   // 수레 정류장과 선로
@@ -88,12 +99,13 @@ export function createView(canvas, stage, style = {}) {
   }
   add(M.trashBin(), at.trash.x, at.trash.z);
   for (const { id, item } of sources) mark(at[id].zone, item, words.gather);
-  mark(at.cutter.zone, 'fish', words.cutIn);
-  mark(at.oven.zone, 'cut', words.oven);
+  const takes = (id) => Object.keys(machinesOf(stage).find((m) => m.id === id).makes)[0];
+  mark(at.cutter.zone, takes('cutter'), words.cutIn);
+  mark(at.oven.zone, takes('oven'), words.oven);
   mark(at.counter.zone, 'grill', words.sell);
   mark(at.cash.zone, 'money', words.cash);
   mark(at.trash.zone, 'trash', words.trash);
-  locked('season', add(kit.season(), at.season.x, at.season.z), mark(at.season.zone, 'cut', words.seasonIn));
+  locked('season', add(kit.season(), at.season.x, at.season.z), mark(at.season.zone, takes('season'), words.seasonIn));
   locked('packer', add(kit.packer(), at.packer.x, at.packer.z), mark(at.packer.zone, 'grill', words.packIn));
   locked('packer', add(kit.box(), at.boxCounter.x, at.boxCounter.z), mark(at.boxCounter.zone, 'box', words.sellBox));
   locked('wood', add(kit.fuel(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', words.chop));
@@ -105,7 +117,10 @@ export function createView(canvas, stage, style = {}) {
     return [id, curve];
   }));
   // [벨트, 보내는 곳, 쪽, 실리는 물건]
-  const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill'], ['belt3c', 'oven', 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
+  const first = (id) => Object.values(machinesOf(stage).find((m) => m.id === id).makes)[0];
+  const finalId = machinesOf(stage).filter((m) => m.id !== 'packer').at(-1).id;
+  const riders = [...Object.entries(linksOf(stage)).map(([id, [from]]) => [id, from, 'out', first(from)]),
+    ['belt3', finalId, 'out', 'grill'], ['belt3c', finalId, 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
     .map(([id, station, side, type]) => ({ id, station, side, type, left: 0, items: Array.from({ length: 9 }, () => add(M.item(tinted(stage, [type])[0]))) }));
   function ride(state, dt, time) {
     for (const r of riders) {
@@ -141,6 +156,7 @@ export function createView(canvas, stage, style = {}) {
     ['oven', 'out', at.oven.x - 0.4, at.oven.z + 1.3, 0],
     ['packer', 'in', at.packer.x - 0.75, at.packer.z, 0.74],
     ['packer', 'out', at.packer.x + 0.75, at.packer.z, 0.74],
+    ...extras.flatMap(({ id }) => [[id, 'in', at[id].x - 0.8, at[id].z, 0.74], [id, 'out', at[id].x + 0.8, at[id].z, 0.74]]),
   ].map(([id, side, x, z, y]) => [id, side, water < 0 ? x : 2 * at[id].x - x, z, y])
     .map(([id, side, x, z, y]) => ({ id, side, x, z, y, draw: stackAt(x, z, y, onTable), label: null, text: '' }));
 
@@ -409,7 +425,13 @@ export function createView(canvas, stage, style = {}) {
     fire.userData.spit.visible = cooking;
     fire.userData.spit.rotation.x = time * 5;
     fire.userData.flames.forEach((flame, i) => { flame.scale.y = flame.scale.x * (1.3 + Math.sin(time * 11 + i * 2) * 0.25); });
-    if (state.stations.cutter.in.length) cutter.userData.blade.rotation.z += dt * (stage.id === 'bakery' ? 2.5 : 18);
+    if (state.stations.cutter.in.length && cutter.userData.blade) cutter.userData.blade.rotation.z += dt * (stage.id === 'bakery' ? 2.5 : 18);
+    for (const [id, blade] of spinning) if (state.stations[id].in.length) blade.rotation.y += dt * 4;
+    // 꽃밭, 온천, 불꽃놀이
+    const bloom = bloomOf(state, stage);
+    if (bloom && Math.random() < dt * 12) effects.sparkle(at[bloom].zone.x, 0.8, at[bloom].zone.z - 1, 2);
+    if (springOf(state, stage, true) && Math.random() < dt * 6) effects.smoke(at.tree.zone.x + (Math.random() - 0.5) * 6, 0.3, at.tree.zone.z);
+    if (feverOf(state, stage) && Math.random() < dt * 8) effects.sparkle(p.x + (Math.random() - 0.5) * 10, 3 + Math.random() * 2, p.z - 4 + Math.random() * 4, 8);
     fire.userData.light.intensity = 4.5 + Math.sin(time * 13) * 0.8 + Math.sin(time * 7) * 0.6;
     if ((puff -= dt) <= 0) {
       puff = cooking ? 0.18 : 0.7;

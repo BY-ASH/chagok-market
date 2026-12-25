@@ -112,6 +112,7 @@ function start() {
       if (name === 'finale') { hud.banner(STAGE.theme.finaleText); view.spotlight((STAGE.tables?.[1] ?? STAGE.stations.counter).x, (STAGE.tables?.[1] ?? STAGE.stations.counter).z); }
       if (name === 'skill') buzz(30);
       if (name === 'rush') hud.banner('큰 주문이 들어왔어요!');
+      if (name === 'festival') hud.banner('🎆 불꽃놀이! 지금은 값 1.5배');
       if (name === 'done') buzz([80, 60, 120]);
     }
     hud.sync(state, view.sync(state, dt, events));

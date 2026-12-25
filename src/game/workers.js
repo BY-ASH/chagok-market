@@ -1,4 +1,4 @@
-import { COUNTERS, MACHINES, catchCount, fits, give, groupOf, has, repeat, take } from './stations.js';
+import { COUNTERS, catchCount, firstMachine, fits, give, groupOf, has, lastMachine, linked, linksOf, machinesOf, openMachines, repeat, take } from './stations.js';
 import { colorOf, cool, sourcesOf } from './items.js';
 import { clean, feed, guestAt } from './hall.js';
 import { boost } from './boost.js';
@@ -105,8 +105,9 @@ function routes(state, stage, toBox) {
   const shelf = stage.limits.counter;
   const head = () => 0;
   const machine = (from, to) => ({ id: `${from}-${to}`, job: to, from: places[from].out, pile: stations[from].out, room: max - stations[to].in.length, pick: head });
-  const cooked = (to, room) => ({ id: `oven-${to}`, job: to, from: places.oven.out, pile: stations.oven.out, room,
-    pick: () => stations.oven.out.findIndex((item) => destination(state, stage, item, toBox)?.to === to) });
+  const final = lastMachine(stage).id;
+  const cooked = (to, room) => ({ id: `${final}-${to}`, job: to, from: places[final].out, pile: stations[final].out, room,
+    pick: () => stations[final].out.findIndex((item) => destination(state, stage, item, toBox)?.to === to) });
 
   const list = [];
   if (has(state, 'packer') && !has(state, 'belt4')) {
@@ -117,12 +118,11 @@ function routes(state, stage, toBox) {
     list.push(cooked('counter', shelf - stations.counter.in.length));
     if (has(state, 'packer')) list.push(cooked('packer', Math.min(boxRoom(state, stage), max - stations.packer.in.length)));
   }
-  if (has(state, 'season')) {
-    if (!has(state, 'belt2')) list.push(machine('season', 'oven'));
-    if (!has(state, 'belt1')) list.push(machine('cutter', 'season'));
-  } else {
-    list.push(machine('cutter', 'oven'));
-  }
+  // 뒤쪽 시설부터: 나온 것을 다음 시설로
+  const chain = openMachines(state, stage).filter((m) => m.id !== 'packer').map((m) => m.id);
+  for (let i = chain.length - 2; i >= 0; i--) if (!linked(state, stage, chain[i], chain[i + 1])) list.push(machine(chain[i], chain[i + 1]));
+  // 긴 코스: 가장 많이 쌓인 곳부터 나른다
+  if (stage.machines) list.sort((a, b) => Math.min(b.pile.length, b.room) - Math.min(a.pile.length, a.room));
   return list;
 }
 
@@ -138,7 +138,7 @@ function porter(state, stage, worker, dt) {
     if (!walk(worker, dropTarget(stage, worker.job), stats, dt)) return;
     const put = counterJob(worker.job)
       ? () => give(worker.carry, stations[worker.job].in, counterJob(worker.job).accepts, shelf)
-      : () => give(worker.carry, stations[worker.job].in, Object.keys(MACHINES.find((m) => m.id === worker.job).makes), max);
+      : () => give(worker.carry, stations[worker.job].in, Object.keys(machinesOf(stage).find((m) => m.id === worker.job).makes), max);
     unload(state, stage, worker, dt, put);
     return;
   }
@@ -166,9 +166,10 @@ function act(state, stage, worker, dt, events) {
     const sources = sourcesOf(stage);
     if (!worker.carry.length && (worker.source === undefined || worker.job !== 'load')) worker.source = sources.indexOf(neediest(state, stage));
     const { id, item } = sources[worker.source ?? 0];
+    const first = firstMachine(stage).id;
     gatherer(state, stage, worker, dt, {
-      from: places[id].zone, item, time: 'catch', count: catchCount(state), to: places.cutter.in,
-      put: () => give(worker.carry, state.stations.cutter.in, ['fish'], max),
+      from: places[id].zone, item, time: 'catch', count: catchCount(state), to: places[first].in,
+      put: () => give(worker.carry, state.stations[first].in, ['fish'], max),
     });
   } else if (worker.role === 'lumber') {
     if (!has(state, 'wood')) return;
@@ -240,16 +241,9 @@ function cleaner(state, stage, worker, dt, events) {
   if (walk(worker, stage.tables[worker.seat], stats, dt) && wait(worker, stage.times.clean, dt)) clean(state, state.tables[worker.seat], events);
 }
 
-// 컨베이어: 시간마다 하나씩 옮긴다
-const BELTS = [
-  { id: 'belt1', from: 'cutter', to: 'season' },
-  { id: 'belt2', from: 'season', to: 'oven' },
-  { id: 'belt4', from: 'packer', to: 'boxCounter' },
-];
-
-// 화덕 컨베이어는 판매대와 포장대 양쪽으로 갈라진다
+// 컨베이어: 시간마다 하나씩 옮긴다. 마지막 시설에서는 판매대와 포장대 양쪽으로 갈라진다
 function fork(state, stage) {
-  const source = state.stations.oven.out;
+  const source = state.stations[lastMachine(stage).id].out;
   for (let i = 0; i < source.length; i++) {
     const next = destination(state, stage, source[i], state.beltTurn);
     if (!next) continue;
@@ -266,7 +260,7 @@ function belts(state, stage, dt) {
   const { stations } = state;
   state.beltTimer = repeat(state.beltTimer, dt, interval, () => {
     let moved = false;
-    for (const { id, from, to } of BELTS) {
+    for (const [id, [from, to]] of [...Object.entries(linksOf(stage)), ['belt4', ['packer', 'boxCounter']]]) {
       if (!has(state, id)) continue;
       const source = stations[from].out;
       const target = stations[to].in;

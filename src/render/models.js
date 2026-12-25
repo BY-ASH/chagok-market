@@ -105,6 +105,78 @@ const SHAPES = {
     part(g, 'tube', body, [0.3, 0.12, 0.3], [0, 0.24, 0]);
     part(g, 'bead', 0xe8434f, [0.12, 0.12, 0.12], [0, 0.35, 0]);
   },
+  fruit(g, { body, belly }) {
+    part(g, 'ball', body, [0.36, 0.3, 0.34], [0, 0.16, 0]);
+    part(g, 'tube', 0x6b4a3a, [0.04, 0.12, 0.04], [0, 0.33, 0]);
+    part(g, 'bead', belly, [0.2, 0.05, 0.12], [0.09, 0.35, 0]);
+  },
+  slice(g, { body, belly }) {
+    for (const [x, z, y] of [[-0.12, -0.04, 0.05], [0.12, 0.05, 0.07], [0.0, 0.0, 0.16]]) {
+      part(g, 'tube', body, [0.3, 0.09, 0.3], [x, y, z]);
+      part(g, 'tube', belly, [0.14, 0.095, 0.14], [x, y + 0.002, z]);
+    }
+  },
+  pail(g, { body, belly }) {
+    part(g, 'tube', body, [0.38, 0.3, 0.38], [0, 0.15, 0]);
+    part(g, 'tube', belly, [0.33, 0.03, 0.33], [0, 0.31, 0]);
+    part(g, 'torus', 0x6b7482, [0.34, 0.3, 0.5], [0, 0.34, 0]);
+  },
+  bottle(g, { body, belly }) {
+    part(g, 'tube', body, [0.24, 0.32, 0.24], [0, 0.16, 0]);
+    part(g, 'tube', body, [0.11, 0.12, 0.11], [0, 0.38, 0]);
+    part(g, 'tube', belly, [0.13, 0.05, 0.13], [0, 0.46, 0]);
+    part(g, 'tube', 0xfff8ee, [0.25, 0.11, 0.25], [0, 0.16, 0]);
+  },
+  jar(g, { body, belly }) {
+    part(g, 'ball', body, [0.38, 0.32, 0.38], [0, 0.16, 0]);
+    part(g, 'tube', belly, [0.24, 0.08, 0.24], [0, 0.34, 0]);
+    part(g, 'tube', 0xf2b32e, [0.385, 0.08, 0.385], [0, 0.16, 0]);
+  },
+  curd(g, { body, belly }) {
+    for (const [x, z, y] of [[-0.11, 0, 0.09], [0.12, 0.04, 0.09], [0.0, -0.02, 0.24]]) block(g, body, [0.22, 0.17, 0.22], [x, y, z], 0.05);
+    part(g, 'bead', belly, [0.12, 0.08, 0.12], [0.02, 0.35, 0]);
+  },
+  wheel(g, { body, belly }) {
+    part(g, 'tube', body, [0.48, 0.2, 0.48], [0, 0.1, 0]);
+    part(g, 'tube', belly, [0.5, 0.06, 0.5], [0, 0.1, 0]);
+  },
+  cheese(g, { body, belly }) {
+    part(g, 'cone', body, [0.5, 0.42, 0.24], [0, 0.12, 0]).rotation.z = -Math.PI / 2;
+    for (const [x, y] of [[-0.08, 0.17], [0.04, 0.07], [-0.14, 0.05]]) part(g, 'bead', belly, [0.08, 0.08, 0.14], [x, y, 0.04]);
+  },
+  comb(g, { body, belly }) {
+    block(g, body, [0.46, 0.16, 0.34], [0, 0.08, 0], 0.05);
+    for (const [x, z] of [[-0.12, -0.07], [0.02, 0.07], [0.14, -0.05]]) part(g, 'tube', 0xc98a1e, [0.1, 0.02, 0.1], [x, 0.17, z]);
+    part(g, 'bead', belly, [0.1, 0.06, 0.1], [0.16, 0.2, 0.09]);
+  },
+  cookie(g, { body, belly, big }) {
+    part(g, 'tube', body, [big ? 0.48 : 0.4, 0.1, big ? 0.48 : 0.4], [0, 0.06, 0]);
+    for (const [x, z] of [[-0.08, -0.06], [0.09, 0], [-0.03, 0.1]]) part(g, 'bead', belly, [0.08, 0.05, 0.08], [x, 0.12, z]);
+  },
+  plank(g, { body, belly }) {
+    for (const [y, x] of [[0.045, 0], [0.135, 0.04]]) block(g, body, [0.58, 0.08, 0.26], [x, y, 0], 0.02);
+    for (const z of [-0.06, 0.06]) part(g, 'bead', belly, [0.34, 0.02, 0.03], [0.02, 0.18, z]);
+  },
+  chair(g, { body, belly }) {
+    block(g, body, [0.34, 0.06, 0.32], [0, 0.2, 0], 0.02);
+    block(g, belly, [0.06, 0.34, 0.32], [-0.15, 0.38, 0], 0.02);
+    for (const x of [-0.13, 0.13]) for (const z of [-0.12, 0.12]) part(g, 'tube', belly, [0.05, 0.2, 0.05], [x, 0.09, z]);
+  },
+  leaf(g, { body, belly }) {
+    for (const [x, z, t] of [[-0.1, 0.04, 0.6], [0.1, -0.02, -0.5], [0.0, 0.08, 0.1]]) {
+      part(g, 'ball', body, [0.34, 0.07, 0.17], [x, 0.07, z]).rotation.y = t;
+      part(g, 'bead', belly, [0.24, 0.03, 0.03], [x, 0.11, z]).rotation.y = t;
+    }
+  },
+  cup(g, { body, belly }) {
+    part(g, 'tube', body, [0.34, 0.22, 0.34], [0, 0.11, 0]);
+    part(g, 'tube', belly, [0.29, 0.03, 0.29], [0, 0.23, 0]);
+    part(g, 'torus', body, [0.14, 0.14, 0.6], [0.2, 0.12, 0]);
+  },
+  skewer(g, { body, belly }) {
+    part(g, 'tube', 0xd9b27a, [0.035, 0.66, 0.035], [0, 0.09, 0]).rotation.z = Math.PI / 2;
+    for (const [x, c] of [[-0.13, body], [0.04, belly], [0.21, body]]) part(g, 'ball', c, [0.17, 0.17, 0.2], [x, 0.09, 0]);
+  },
   bill(g, { body, belly }) {
     block(g, body, [0.54, 0.09, 0.3], [0, 0.045, 0], 0.03);
     part(g, 'tube', belly, [0.16, 0.096, 0.16], [0, 0.046, 0]);
@@ -132,6 +204,7 @@ export function itemGeometry(type) {
     const style = styleOf(theme, type);
     const g = new THREE.Group();
     SHAPES[style.shape](g, style);
+    if (style.star) for (const [x, y] of [[-0.2, 0.45], [0.18, 0.52]]) part(g, 'bead', 0xfff27a, [0.11, 0.11, 0.11], [x, y, 0]);
     geometries.set(type, merge(g));
   }
   return geometries.get(type);

@@ -49,6 +49,7 @@ export function createState(stage, seed = 1) {
     rng: seed >>> 0,
   };
   for (const { id } of stage.sources ?? []) state.stations[id] ??= { timer: 0 };
+  for (const { id } of stage.machines ?? []) state.stations[id] ??= { in: [], out: [], timer: 0 };
   return state;
 }
 

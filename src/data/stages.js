@@ -3,6 +3,7 @@ import { STAGE as fish } from './stage-fish.js';
 import { STAGE as meat } from './stage-meat.js';
 import { STAGE as gem } from './stage-gem.js';
 import { STAGE as bakery } from './stage-bakery.js';
+import { JUICE, CHEESE, HONEY, WOODSHOP, SPA, MARKET } from './stages-long.js';
 import { strollTo } from './stroll.js';
 
 const list = [
@@ -10,12 +11,12 @@ const list = [
   ['meat', '고기 식당', '🍖', meat],
   ['gem', '보석 공방', '💎', gem],
   ['bakery', '빵집', '🍞', bakery],
-  ['juice', '과일 주스', '🍊'],
-  ['cheese', '치즈 목장', '🧀'],
-  ['honey', '꿀 상점', '🍯'],
-  ['wood', '목공방', '🔨'],
-  ['spa', '온천 찻집', '🍵'],
-  ['market', '별빛 야시장', '🌟'],
+  ['juice', '과일 주스', '🍊', JUICE],
+  ['cheese', '치즈 목장', '🧀', CHEESE],
+  ['honey', '꿀 상점', '🍯', HONEY],
+  ['wood', '목공방', '🔨', WOODSHOP],
+  ['spa', '온천 찻집', '🍵', SPA],
+  ['market', '별빛 야시장', '🌟', MARKET],
 ];
 
 export const STAGES = list.map(([id, name, icon, data], i) => {

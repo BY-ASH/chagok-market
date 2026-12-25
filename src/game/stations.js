@@ -1,5 +1,5 @@
 import { boost } from './boost.js';
-import { COLOR_CAP, baseOf, colorOf, cool, groupOf, isHot, plain, sourcesOf, tint } from './items.js';
+import { COLOR_CAP, baseOf, colorOf, cool, groupOf, isHot, isTop, plain, sourcesOf, tint } from './items.js';
 
 export { groupOf };
 
@@ -13,6 +13,15 @@ export const MACHINES = [
   { id: 'oven', time: 'grill', makes: { cut: 'grill', sea: 'seagrill' } },
   { id: 'packer', needs: 'packer', time: 'pack', makes: { grill: 'box', seagrill: 'seabox' } },
 ];
+// 긴 코스는 스테이지가 시설 목록을 따로 갖는다
+export const machinesOf = (stage) => stage.machines ?? MACHINES;
+export const openMachines = (state, stage) => machinesOf(stage).filter((m) => !m.needs || state.owned.includes(m.needs));
+// 처음 받는 곳과, 팔 수 있는 것이 나오는 마지막 곳
+export const firstMachine = (stage) => machinesOf(stage)[0];
+export const lastMachine = (stage) => machinesOf(stage).filter((m) => m.id !== 'packer').at(-1);
+// 컨베이어가 잇는 두 시설
+export const linksOf = (stage) => stage.links ?? { belt1: ['cutter', 'season'], belt2: ['season', 'oven'] };
+export const linked = (state, stage, from, to) => Object.entries(linksOf(stage)).some(([id, [a, b]]) => a === from && b === to && state.owned.includes(id));
 // 판매대마다 받는 물건. want는 그 판매대 손님이 주문하는 종류
 export const COUNTERS = [
   { id: 'counter', want: 'grill', accepts: ['grill', 'seagrill'] },
@@ -112,9 +121,9 @@ function burn(state) {
 }
 
 function runMachines(state, stage, dt, events) {
-  for (const spec of MACHINES) {
-    const { id, needs } = spec;
-    if (needs && !has(state, needs)) continue;
+  const last = lastMachine(stage).id;
+  for (const spec of openMachines(state, stage)) {
+    const { id } = spec;
     if (id === 'oven' && stage.batch) { bake(state, stage, spec, dt, events); continue; }
     const machine = state.stations[id];
     const busy = () => machine.in.length && machine.out.length < stage.limits.pile;
@@ -122,10 +131,26 @@ function runMachines(state, stage, dt, events) {
     machine.timer += dt;
     while (busy() && machine.timer >= machineTime(state, stage, spec) - EPS) {
       machine.timer -= machineTime(state, stage, spec);
-      machine.out.push(made(spec, machine.in.shift()));
+      const input = machine.in.shift();
+      const output = made(spec, input);
+      // 섞기: 앞의 것과 다른 색이면 특제
+      const mixed = stage.mix && id === last && machine.prev && machine.prev !== colorOf(input);
+      machine.prev = colorOf(input);
+      machine.out.push(mixed ? `top${output}` : output);
       if (id === 'oven') burn(state);
     }
   }
+  if (stage.ripen) ripen(state, stage, state.stations[last], dt);
+}
+
+// 숙성: 마지막 시설에 오래 두면 하나씩 특제가 된다
+function ripen(state, stage, machine, dt) {
+  const i = machine.out.findIndex((item) => !isTop(item));
+  if (i < 0) { machine.age = 0; return; }
+  machine.age = (machine.age ?? 0) + dt;
+  if (machine.age < stage.ripen.seconds - EPS) return;
+  machine.age = 0;
+  machine.out[i] = `top${machine.out[i]}`;
 }
 
 // 플레이어가 서 있는 칸에서 할 일: 하나 옮기고 'put' 또는 'take'를 돌려주는 함수. 없으면 null
@@ -139,8 +164,8 @@ function playerTask(state, stage) {
   const taken = (pile) => stopped && take(player.carry, pile, limit) && 'take';
 
   // 시설: 넣을 것을 들고 있으면 넣고, 없으면 나온 것을 받는다
-  for (const { id, needs, makes } of MACHINES) {
-    if ((needs && !has(state, needs)) || !inZone(player, places[id].zone)) continue;
+  for (const { id, makes } of openMachines(state, stage)) {
+    if (!inZone(player, places[id].zone)) continue;
     const put = () => { state.putAt = id; state.putWait = PUT_REST; return 'put'; };
     return () => {
       if (id === 'oven' && has(state, 'wood') && state.wood < max) {
@@ -181,6 +206,13 @@ function gather(state, stage, dt, events, { station, item, time, count }) {
   }
 }
 
+// 꽃밭: 돌아가며 한 곳이 활짝 피어 두 배로 모인다
+export function bloomOf(state, stage) {
+  if (!stage.bloom) return null;
+  const sources = sourcesOf(stage);
+  return sources[Math.floor(state.stats.seconds / stage.bloom.every) % sources.length].id;
+}
+
 export function updateStations(state, stage, dt, events) {
   const { player } = state;
   if (state.putAt) {
@@ -198,7 +230,8 @@ export function updateStations(state, stage, dt, events) {
     player.timer = stage.times.transfer;
   }
   const boost = skillActive(state, 'volley') ? stage.skills.volley.factor : 1;
-  for (const { id, item } of sourcesOf(stage)) gather(state, stage, dt, events, { station: id, item, time: 'catch', count: catchCount(state) * boost });
+  const blooming = bloomOf(state, stage);
+  for (const { id, item } of sourcesOf(stage)) gather(state, stage, dt, events, { station: id, item, time: 'catch', count: catchCount(state) * boost * (id === blooming ? 2 : 1) });
   if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 2 });
   runMachines(state, stage, dt, events);
 }
