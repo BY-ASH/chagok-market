@@ -1,0 +1,222 @@
+// 바닥과 마당 둘레의 꾸밈
+import * as THREE from '../../vendor/three/three.module.js';
+import { part, block, merge, solid, painted, mat } from './shapes.js';
+
+// 늘 같은 무늬가 나오는 난수
+function seeded(seed) {
+  return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+}
+
+function canvasTexture(size, draw, repeatX, repeatY) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  map.anisotropy = 4;
+  return map;
+}
+
+function planks(c, size) {
+  const random = seeded(7);
+  const h = size / 8;
+  for (let row = 0; row < 8; row++) {
+    // 널 길이의 합을 그림 폭에 맞춰 이음새가 보이지 않게 한다
+    const widths = [0.5 + random() * 0.3, 0.5 + random() * 0.3];
+    const total = widths[0] + widths[1];
+    let x = random() * size;
+    for (const part of widths) {
+      const w = (part / total) * size;
+      const light = 63 + random() * 7;
+      const y = row * h;
+      const grain = [0, 1, 2].map(() => y + 8 + random() * (h - 16));
+      for (const left of [x - size, x, x + size]) { // 가장자리에서 반대편으로 이어진다
+        c.fillStyle = `hsl(28, 45%, ${light}%)`;
+        c.fillRect(left, y, w, h);
+        c.strokeStyle = `hsla(24, 40%, ${light - 16}%, .45)`;
+        c.lineWidth = 1.5;
+        for (const g of grain) {
+          c.beginPath();
+          c.moveTo(left + 8, g);
+          c.bezierCurveTo(left + w * 0.3, g - 5, left + w * 0.6, g + 5, left + w - 8, g);
+          c.stroke();
+        }
+        c.fillStyle = 'rgba(70,40,20,.45)';
+        c.fillRect(left, y, 3, h);
+        for (const dx of [10, w - 10]) { c.beginPath(); c.arc(left + dx, y + h / 2, 3, 0, 7); c.fill(); }
+      }
+      x = (x + w) % size;
+    }
+    c.fillStyle = 'rgba(70,40,20,.5)';
+    c.fillRect(0, row * h, size, 3);
+  }
+}
+
+function snow(c, size) {
+  const random = seeded(11);
+  c.fillStyle = '#f2f7fd';
+  c.fillRect(0, 0, size, size);
+  for (let i = 0; i < 260; i++) {
+    const x = random() * size;
+    const y = random() * size;
+    const r = 2 + random() * 16;
+    const shade = c.createRadialGradient(x, y, 0, x, y, r);
+    shade.addColorStop(0, random() < 0.5 ? 'rgba(186,210,236,.45)' : 'rgba(255,255,255,.9)');
+    shade.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = shade;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+
+function floor(scene, map, w, d, x, z, y) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+const at = (parent, child, x, z, scale = 1, turn = 0) => {
+  child.position.set(x, 0, z);
+  child.scale.setScalar(scale);
+  child.rotation.y = turn;
+  parent.add(child);
+};
+
+export function pine() {
+  const g = new THREE.Group();
+  part(g, 'tube', 0x7a543a, [0.34, 0.6, 0.34], [0, 0.3, 0]);
+  [[1.9, 0.9], [1.5, 1.5], [1.05, 2.1]].forEach(([w, y], i) => {
+    part(g, 'cone', [0x3e8f6a, 0x49a077, 0x55ad81][i], [w, 1, w], [0, y, 0]);
+    part(g, 'torus', 0xffffff, [w * 0.82, w * 0.82, 0.9], [0, y - 0.43, 0]).rotation.x = Math.PI / 2;
+    part(g, 'cone', 0xffffff, [w * 0.48, 0.34, w * 0.48], [0, y + 0.36, 0]);
+  });
+  part(g, 'ball', 0xffffff, [0.22, 0.22, 0.22], [0, 2.62, 0]);
+  return g;
+}
+
+function snowman() {
+  const g = new THREE.Group();
+  part(g, 'ball', 0xffffff, [0.95, 0.85, 0.95], [0, 0.4, 0]);
+  part(g, 'ball', 0xffffff, [0.66, 0.62, 0.66], [0, 1, 0]);
+  for (const x of [-0.11, 0.11]) part(g, 'ball', 0x2b2024, [0.08, 0.09, 0.05], [x, 1.1, 0.31]);
+  part(g, 'cone', 0xff8c2a, [0.12, 0.3, 0.12], [0, 0.99, 0.43]).rotation.x = Math.PI / 2;
+  part(g, 'torus', 0xe8574d, [0.56, 0.56, 1.3], [0, 0.75, 0]).rotation.x = Math.PI / 2;
+  part(g, 'tube', 0x3b4a63, [0.42, 0.3, 0.42], [0, 1.4, 0]);
+  part(g, 'tube', 0x3b4a63, [0.66, 0.05, 0.66], [0, 1.26, 0]);
+  return g;
+}
+
+function barrel() {
+  const g = new THREE.Group();
+  part(g, 'ball', 0xa9713f, [0.82, 1.15, 0.82], [0, 0.45, 0]);
+  part(g, 'tube', 0x8a5a33, [0.62, 0.1, 0.62], [0, 0.95, 0]);
+  for (const y of [0.25, 0.68]) part(g, 'torus', 0x5d6b7a, [0.77, 0.77, 0.6], [0, y, 0]).rotation.x = Math.PI / 2;
+  return g;
+}
+
+function crate() {
+  const g = new THREE.Group();
+  block(g, 0xc18a54, [0.8, 0.66, 0.8], [0, 0.33, 0], 0.07);
+  for (const y of [0.12, 0.54]) block(g, 0x8a5c39, [0.84, 0.1, 0.84], [0, y, 0], 0.03);
+  for (const x of [-0.18, 0.2]) part(g, 'ball', 0x6fa8dc, [0.34, 0.16, 0.22], [x, 0.7, x]);
+  return g;
+}
+
+function drift() {
+  const g = new THREE.Group();
+  for (const [x, z, s] of [[0, 0, 1.3], [0.7, 0.2, 0.8], [-0.6, 0.25, 0.7]]) part(g, 'ball', 0xffffff, [s, s * 0.45, s * 0.8], [x, 0, z]);
+  return g;
+}
+
+function post() {
+  const g = new THREE.Group();
+  block(g, 0xa7744c, [0.34, 0.86, 0.34], [0, 0.43, 0], 0.09);
+  part(g, 'bead', 0xffffff, [0.42, 0.22, 0.42], [0, 0.88, 0]);
+  block(g, 0x8a5c39, [0.56, 0.1, 0.12], [0, 0.55, 0], 0.03);
+  return g;
+}
+
+function cabin() {
+  const g = new THREE.Group();
+  block(g, 0xb87a4b, [2.6, 1.5, 1.9], [0, 0.75, 0], 0.1);
+  for (const y of [0.3, 0.75, 1.2]) block(g, 0x955f38, [2.66, 0.06, 1.96], [0, y, 0], 0.02);
+  for (const side of [-1, 1]) {
+    block(g, 0xd9584c, [1.75, 0.18, 2.3], [side * 0.7, 1.95, 0], 0.07).rotation.z = -side * 0.6;
+    block(g, 0xffffff, [1.3, 0.12, 2.34], [side * 0.56, 2.15, 0], 0.06).rotation.z = -side * 0.6;
+  }
+  block(g, 0x6b4128, [0.55, 0.9, 0.08], [-0.5, 0.45, 0.96], 0.05);
+  block(g, 0xffe08a, [0.6, 0.5, 0.08], [0.6, 0.85, 0.96], 0.05);
+  block(g, 0x8a5c39, [0.05, 0.5, 0.1], [0.6, 0.85, 0.97], 0.01);
+  block(g, 0x8b929e, [0.35, 0.8, 0.35], [0.75, 2.35, -0.4], 0.08);
+  return g;
+}
+
+function signboard(title) {
+  const g = new THREE.Group();
+  for (const x of [-1.7, 1.7]) g.add(solid((() => { const p = new THREE.Group(); block(p, 0x7c5433, [0.22, 1.9, 0.22], [x, 0.95, 0], 0.07); return p; })()));
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#8a5a35';
+  c.fillRect(0, 0, 512, 160);
+  c.strokeStyle = '#ffd76a';
+  c.lineWidth = 12;
+  c.strokeRect(12, 12, 488, 136);
+  c.fillStyle = '#fff6df';
+  c.font = 'bold 86px system-ui';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(title, 256, 86, 440);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.14), [0, 0, 0, 0, 1, 0].map((front) => (front ? new THREE.MeshStandardMaterial({ map }) : mat(0x8a5a35))));
+  board.position.set(0, 1.75, 0);
+  board.rotation.x = -0.45; // 위에서 봐도 읽히게 눕힌다
+  board.castShadow = true;
+  g.add(board);
+  return g;
+}
+
+// 마당: 가로 ±8, 세로 -12.5 ~ 11.5. 걸어 다니는 곳 밖에만 꾸민다
+export function createScenery(scene) {
+  floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03);
+  floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01);
+
+  const deco = new THREE.Group();
+  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(), x, -12.6);
+  for (let z = -12.05; z <= 11.5; z += 0.55) {
+    at(deco, post(), 8.05, z);
+    if (z < -10.8 || z > -5.2) at(deco, post(), -8.05, z);
+  }
+  [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
+    .forEach(([x, z], i) => at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i));
+  at(deco, snowman(), -9.3, 6, 1.2, 1.1);
+  at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
+  [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => at(deco, barrel(), x, z, 1, i));
+  [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => at(deco, crate(), x, z, 1, i * 0.7));
+  [[-9, -11], [9, 9.5], [-8.9, 2], [5, -13.4], [-6, -13.2], [8.9, -5], [-9.4, 11], [3, 12.8], [-2.5, 13]]
+    .forEach(([x, z], i) => at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i));
+  at(deco, cabin(), 6.6, -14.4, 1, -0.15);
+  at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
+  const still = new THREE.Mesh(merge(deco), painted);
+  still.castShadow = still.receiveShadow = true;
+  scene.add(still);
+
+  const sign = signboard('차곡상회');
+  sign.position.set(0, 0, -12.9);
+  scene.add(sign);
+
+  // 마당 위를 가로지르는 전등 줄 (뒤쪽 울타리)
+  const bulbs = new THREE.Group();
+  const colors = [0xffd35a, 0xff7a6b, 0x6bd5ff, 0x9dff85];
+  for (let i = 0; i <= 26; i++) {
+    const x = -7.8 + i * 0.6;
+    part(bulbs, 'ball', colors[i % 4], [0.17, 0.2, 0.17], [x, 1.25 - Math.sin((i % 6.5) / 6.5 * Math.PI) * 0.25, -12.45]);
+  }
+  scene.add(new THREE.Mesh(merge(bulbs), new THREE.MeshBasicMaterial({ vertexColors: true })));
+}
+

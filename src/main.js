@@ -1,7 +1,8 @@
-import { STAGE } from './data/stage-fish.js';
+import { STAGES, stageById } from './data/stages.js';
 import { createState } from './game/state.js';
 import { step } from './game/step.js';
-import { serialize, deserialize } from './game/save.js';
+import { loadSave, writeSave, clearSave, loadProgress, PROGRESS } from './game/storage.js';
+import { finishStage } from './game/progress.js';
 import { createView } from './render/view.js';
 import { createJoystick } from './ui/joystick.js';
 import { createHud } from './ui/hud.js';
@@ -13,9 +14,10 @@ const storage = {
   set(key, value) { try { localStorage.setItem(key, value); } catch { /* 저장 불가 */ } },
   remove(key) { try { localStorage.removeItem(key); } catch { /* 저장 불가 */ } },
 };
-const SAVE = 'game3.save';
 const SETTINGS = 'game3.settings';
-const BEST = 'game3.best';
+const CURRENT = 'game3.stage';
+const STAGE = (stageById(storage.get(CURRENT)) ?? STAGES[0]).data ?? STAGES[0].data;
+let progress = loadProgress(storage);
 
 const settings = { sound: true, music: true, vibrate: true };
 try {
@@ -23,9 +25,9 @@ try {
   for (const key of Object.keys(settings)) if (typeof saved?.[key] === 'boolean') settings[key] = saved[key];
 } catch { /* 처음 값 사용 */ }
 
-let state = deserialize(storage.get(SAVE), STAGE) ?? createState(STAGE, Date.now());
+let state = loadSave(storage, STAGE) ?? createState(STAGE, Date.now());
 let restarting = false;
-const save = () => { if (!restarting) storage.set(SAVE, serialize(state)); };
+const save = () => { if (!restarting) writeSave(storage, state, STAGE); };
 
 function start() {
   const view = createView(document.getElementById('scene'), STAGE);
@@ -35,11 +37,19 @@ function start() {
     settings,
     alreadyDone: state.done,
     onSettings: () => storage.set(SETTINGS, JSON.stringify(settings)),
-    onRestart: () => { restarting = true; storage.remove(SAVE); location.reload(); },
+    progress: () => progress,
+    onRestart: () => { restarting = true; clearSave(storage, STAGE); location.reload(); },
     onFinish: (seconds) => {
-      const best = Math.min(seconds, Number(storage.get(BEST)) || Infinity);
-      storage.set(BEST, String(best));
-      return best;
+      progress = finishStage(progress, STAGE.id, seconds);
+      storage.set(PROGRESS, JSON.stringify(progress));
+      return progress[STAGE.id];
+    },
+    // 다른 스테이지를 고르면 저장하고 다시 연다
+    onStage: ({ id }) => {
+      if (id === STAGE.id) return;
+      save();
+      storage.set(CURRENT, id);
+      location.reload();
     },
   });
   const buzz = (pattern) => { if (settings.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(pattern); };
@@ -62,7 +72,8 @@ function start() {
   setInterval(save, 2000);
 
   function tick(dt, input) {
-    for (const event of new Set(step(state, STAGE, input, dt))) {
+    // 스테이지를 고르는 동안에는 시간이 흐르지 않는다
+    for (const event of new Set(hud.choosing ? [] : step(state, STAGE, input, dt))) {
       const [name, id] = event.split(':');
       audio.play(name);
       if (name === 'buy') celebrate(id);
@@ -74,6 +85,7 @@ function start() {
   // 확인용: 화면이 가려져 그리기가 멈춘 상태에서도 시간을 진행시킨다
   window.game3 = {
     get state() { return state; },
+    get draw() { return view.info(); },
     advance(seconds, input = { dx: 0, dz: 0 }) {
       for (let i = 0; i < seconds * 10; i++) tick(0.1, input);
     },

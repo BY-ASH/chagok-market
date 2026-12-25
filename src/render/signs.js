@@ -1,47 +1,57 @@
 // 글자와 그림을 그려 만드는 바닥 칸, 말풍선, 숫자 표
 import * as THREE from '../../vendor/three/three.module.js';
 
-const FISH = { fish: '#4f8fd0', cut: '#f29088', sea: '#c8463c', grill: '#d9822b', seagrill: '#a8361f' };
+let theme = null;
+export function setTheme(next) { theme = next; cache.clear(); }
+const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
+// 물건 그림은 테마의 모양과 색을 따른다. money, trash는 공통
 function drawIcon(c, type, x, y, s) {
+  const style = type === 'money' || type === 'trash' ? { shape: type } : theme.items[type];
+  const body = style.body === undefined ? null : css(style.body);
+  const belly = style.belly === undefined ? null : css(style.belly);
   c.save();
   c.translate(x, y);
   c.setLineDash([]);
-  if (type === 'wood') {
-    c.fillStyle = '#8a5a3b';
-    for (const dy of [-s * 0.18, s * 0.18]) c.fillRect(-s / 2, dy - s * 0.15, s, s * 0.3);
-    c.fillStyle = '#e0b98a';
-    for (const dy of [-s * 0.18, s * 0.18]) { c.beginPath(); c.arc(s / 2, dy, s * 0.15, 0, 7); c.fill(); }
-  } else if (type === 'box') {
-    c.fillStyle = '#b9854a';
-    c.fillRect(-s / 2, -s * 0.3, s, s * 0.6);
-    c.fillStyle = '#fff3d6';
-    c.fillRect(-s * 0.1, -s * 0.3, s * 0.2, s * 0.6);
-  } else if (type === 'money') {
-    c.fillStyle = '#35b846';
-    c.fillRect(-s / 2, -s * 0.28, s, s * 0.56);
-    c.fillStyle = '#fff';
-    c.font = `bold ${s * 0.45}px system-ui`;
+  c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(70,40,20,.75)';
+  c.lineWidth = s * 0.055;
+  const shape = (color, path) => { c.beginPath(); path(); c.fillStyle = color; c.fill(); c.stroke(); };
+  if (style.shape === 'log') {
+    for (const dy of [-s * 0.18, s * 0.18]) {
+      shape(body, () => c.rect(-s / 2, dy - s * 0.15, s, s * 0.3));
+      shape(belly, () => c.ellipse(s / 2, dy, s * 0.09, s * 0.15, 0, 0, 7));
+    }
+  } else if (style.shape === 'box') {
+    shape(body, () => c.rect(-s / 2, -s * 0.28, s, s * 0.6));
+    shape(belly, () => c.rect(-s * 0.1, -s * 0.28, s * 0.2, s * 0.6));
+    shape(belly, () => c.ellipse(0, -s * 0.34, s * 0.2, s * 0.09, 0, 0, 7));
+  } else if (style.shape === 'money') {
+    shape('#3fbf55', () => c.rect(-s / 2, -s * 0.3, s, s * 0.6));
+    shape('#e3ffd9', () => c.arc(0, 0, s * 0.19, 0, 7));
+    c.fillStyle = '#1d7a30';
+    c.font = `900 ${s * 0.3}px system-ui`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('$', 0, 1);
-  } else if (type === 'trash') {
-    c.fillStyle = '#66788c';
-    c.fillRect(-s * 0.3, -s * 0.2, s * 0.6, s * 0.6);
-    c.fillRect(-s * 0.4, -s * 0.36, s * 0.8, s * 0.12);
+  } else if (style.shape === 'trash') {
+    shape('#8ea6bf', () => c.rect(-s * 0.3, -s * 0.2, s * 0.6, s * 0.62));
+    shape('#8ea6bf', () => c.rect(-s * 0.4, -s * 0.36, s * 0.8, s * 0.14));
+  } else if (style.shape === 'fillet') {
+    shape(body, () => c.ellipse(0, 0, s * 0.48, s * 0.27, -0.15, 0, 7));
+    c.strokeStyle = belly;
+    for (const dx of [-0.2, 0, 0.2]) { c.beginPath(); c.moveTo(s * dx, -s * 0.19); c.lineTo(s * (dx + 0.09), s * 0.16); c.stroke(); }
   } else {
-    c.fillStyle = FISH[type];
+    shape(body, () => { c.moveTo(-s * 0.24, 0); c.lineTo(-s * 0.56, -s * 0.24); c.lineTo(-s * 0.47, 0); c.lineTo(-s * 0.56, s * 0.24); c.closePath(); });
+    shape(body, () => c.ellipse(s * 0.08, 0, s * 0.42, s * 0.26, 0, 0, 7));
+    c.fillStyle = belly;
     c.beginPath();
-    c.ellipse(s * 0.08, 0, s * 0.42, s * 0.24, 0, 0, 7);
+    c.ellipse(s * 0.08, s * 0.09, s * 0.3, s * 0.11, 0, 0, 7);
     c.fill();
-    c.beginPath();
-    c.moveTo(-s * 0.28, 0);
-    c.lineTo(-s * 0.55, -s * 0.22);
-    c.lineTo(-s * 0.55, s * 0.22);
-    c.fill();
+    shape('#fff', () => c.arc(s * 0.3, -s * 0.06, s * 0.08, 0, 7));
     c.fillStyle = '#222';
     c.beginPath();
-    c.arc(s * 0.3, -s * 0.05, s * 0.045, 0, 7);
+    c.arc(s * 0.32, -s * 0.06, s * 0.045, 0, 7);
     c.fill();
   }
   c.restore();
@@ -81,31 +91,43 @@ function flat(map, size) {
   return mesh;
 }
 
+function card(c, x, y, w, h, r, fill, stroke, line) {
+  c.fillStyle = 'rgba(60,35,20,.22)';
+  rounded(c, x + 2, y + 9, w, h, r);
+  c.fill();
+  c.fillStyle = fill;
+  rounded(c, x, y, w, h, r);
+  c.fill();
+  c.strokeStyle = stroke;
+  c.lineWidth = line;
+  c.stroke();
+}
+
 export function floorMark(icon, word, size) {
-  return flat(texture(160, 160, (c) => {
-    c.fillStyle = 'rgba(255,255,255,.42)';
-    c.strokeStyle = '#fff';
-    c.lineWidth = 7;
-    c.setLineDash([22, 13]);
-    rounded(c, 6, 6, 148, 148, 30);
-    c.fill();
+  return flat(texture(256, 256, (c) => {
+    card(c, 12, 10, 232, 226, 54, 'rgba(255,250,240,.93)', '#ffffff', 10);
+    c.setLineDash([2, 20]);
+    c.lineCap = 'round';
+    c.strokeStyle = '#e09a55';
+    c.lineWidth = 9;
+    rounded(c, 30, 28, 196, 190, 40);
     c.stroke();
-    drawIcon(c, icon, 80, 62, 84);
-    text(c, word, 80, 124, 34, '#4a2f1c', 130);
+    drawIcon(c, icon, 128, 100, 126);
+    text(c, word, 128, 190, 52, '#5a3a24', 200);
   }), size);
 }
 
 export function shopMark(name, price, size) {
   return flat(texture(256, 256, (c) => {
-    c.fillStyle = 'rgba(28, 82, 52, .86)';
-    c.strokeStyle = '#8dff9a';
-    c.lineWidth = 12;
-    c.setLineDash([34, 18]);
-    rounded(c, 8, 8, 240, 240, 44);
+    const green = c.createLinearGradient(0, 0, 0, 256);
+    green.addColorStop(0, '#4cc96b');
+    green.addColorStop(1, '#1f8a4c');
+    card(c, 12, 10, 232, 226, 54, green, '#eaffe0', 11);
+    text(c, name, 128, 82, 44, '#fff', 210);
+    c.fillStyle = '#fff7dc';
+    rounded(c, 40, 126, 176, 78, 38);
     c.fill();
-    c.stroke();
-    text(c, name, 128, 96, 44, '#fff', 220);
-    text(c, price, 128, 176, 62, '#b4ffb4', 220);
+    text(c, price, 128, 167, 54, '#1f7a3f', 160);
   }), size);
 }
 
@@ -138,7 +160,7 @@ export const bubble = (want, qty, vip) => sprite(`b${want}${qty}${vip}`, 200, 12
   c.lineTo(100, 117);
   c.lineTo(116, 95);
   c.fill();
-  drawIcon(c, want === 'box' ? 'box' : 'grill', 56, 50, 62);
+  drawIcon(c, want === 'box' ? 'box' : 'grill', 58, 50, 66);
   text(c, `x${qty}`, 138, 52, 46, '#223', 100);
   if (vip) text(c, 'VIP', 56, 18, 22, '#a66a00');
 });

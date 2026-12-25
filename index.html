@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>차곡상회</title>
-  <meta name="theme-color" content="#c99b77">
+  <meta name="theme-color" content="#cfe3f7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
@@ -32,16 +32,23 @@
         <button id="vibrate" type="button"></button>
         <button id="full" type="button">전체 화면</button>
         <p>홈 화면에 추가하면 주소창 없이 할 수 있어요.<br>브라우저 메뉴(⋮ 또는 공유) → 홈 화면에 추가</p>
+        <button id="map" type="button">스테이지 목록</button>
         <button id="restart" type="button" class="danger">처음부터</button>
         <button id="close" type="button">닫기</button>
       </div>
+    </div>
+    <div id="stages" class="cover title">
+      <h1 class="logo"><span>차곡</span><span>상회</span></h1>
+      <p class="sub">차곡차곡 쌓아 키우는 우리 가게</p>
+      <ol id="stageList"></ol>
     </div>
     <div id="done" class="cover" hidden>
       <div class="card">
         <h1>가게 완성!</h1>
         <div id="stars"></div>
         <p id="result"></p>
-        <p>다음 스테이지: 💎 보석 채굴 (준비 중)</p>
+        <p id="next"></p>
+        <button id="doneMap" type="button">스테이지 목록</button>
         <button id="keep" type="button">계속 구경하기</button>
         <button id="again" type="button">처음부터</button>
       </div>

@@ -1,51 +1,6 @@
+// 캐릭터, 물건, 작업대
 import * as THREE from '../../vendor/three/three.module.js';
-
-const materials = new Map();
-export function mat(color, extra = {}) {
-  const key = color + JSON.stringify(extra);
-  if (!materials.has(key)) materials.set(key, new THREE.MeshLambertMaterial({ color, ...extra }));
-  return materials.get(key);
-}
-
-const G = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.SphereGeometry(0.5, 14, 10),
-  tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
-  cone: new THREE.ConeGeometry(0.5, 1, 10),
-};
-
-function part(parent, shape, color, [w, h, d], [x, y, z], extra) {
-  const mesh = new THREE.Mesh(G[shape], mat(color, extra));
-  mesh.scale.set(w, h, d);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-// 여러 도형을 색까지 담은 하나의 모양으로 합친다 (그리기 횟수를 줄인다)
-function merge(group) {
-  group.updateMatrixWorld(true);
-  const position = [];
-  const normal = [];
-  const color = [];
-  group.traverse((mesh) => {
-    if (!mesh.isMesh) return;
-    const geometry = mesh.geometry.toNonIndexed().applyMatrix4(mesh.matrixWorld);
-    position.push(...geometry.attributes.position.array);
-    normal.push(...geometry.attributes.normal.array);
-    const c = mesh.material.color;
-    for (let i = 0; i < geometry.attributes.position.count; i++) color.push(c.r, c.g, c.b);
-    geometry.dispose();
-  });
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  merged.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-  return merged;
-}
-const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
+import { G, part, block, merge, solid, painted } from './shapes.js';
 
 export function instances(geometry, capacity, shadow = false) {
   const mesh = new THREE.InstancedMesh(geometry, painted, capacity);
@@ -56,35 +11,46 @@ export function instances(geometry, capacity, shadow = false) {
   return mesh;
 }
 
-const FISH_COLOR = { fish: 0x6fa8dc, cut: 0xf4a9a0, sea: 0xd9645a, grill: 0xd9822b, seagrill: 0xb8432a };
+// 물건 모양: 테마가 { shape, body, belly, seared } 로 정한다
+const SHAPES = {
+  // 수십 개씩 쌓이므로 조각 수를 아낀다
+  fish(g, { body, belly, seared }) {
+    part(g, 'capsule', body, [0.19, 0.19, 0.26], [0.04, 0.1, 0]).rotation.z = Math.PI / 2;
+    part(g, 'bead', belly, [0.4, 0.11, 0.27], [0.06, 0.065, 0]);
+    part(g, 'cone', body, [0.2, 0.2, 0.09], [-0.28, 0.1, 0]).rotation.z = -Math.PI / 2;
+    for (const z of [-0.13, 0.13]) part(g, 'bead', 0x1d1a1a, [0.06, 0.06, 0.04], [0.19, 0.13, z * 0.75]);
+    if (seared) for (const x of [-0.07, 0.07]) part(g, 'bead', 0x6e3210, [0.05, 0.04, 0.2], [x, 0.19, 0]);
+  },
+  fillet(g, { body, belly }) {
+    part(g, 'capsule', body, [0.25, 0.22, 0.13], [0, 0.08, 0]).rotation.z = Math.PI / 2;
+    for (const x of [-0.11, 0.02, 0.15]) part(g, 'bead', belly, [0.05, 0.04, 0.25], [x, 0.14, 0]).rotation.y = 0.35;
+  },
+  box(g, { body, belly }) {
+    block(g, body, [0.54, 0.17, 0.4], [0, 0.085, 0], 0.05);
+    block(g, belly, [0.11, 0.178, 0.41], [0, 0.089, 0], 0.03);
+    part(g, 'ball', belly, [0.12, 0.05, 0.09], [0, 0.185, 0]);
+  },
+  log(g, { body, belly }) {
+    part(g, 'tube', body, [0.17, 0.55, 0.17], [0, 0.085, 0]).rotation.z = Math.PI / 2;
+    for (const x of [-0.278, 0.278]) part(g, 'tube', belly, [0.13, 0.012, 0.13], [x, 0.085, 0]).rotation.z = Math.PI / 2;
+  },
+  bill(g, { body, belly }) {
+    block(g, body, [0.54, 0.09, 0.3], [0, 0.045, 0], 0.03);
+    part(g, 'tube', belly, [0.16, 0.096, 0.16], [0, 0.046, 0]);
+  },
+};
 
-function itemParts(type) {
-  const g = new THREE.Group();
-  if (type === 'wood') {
-    part(g, 'tube', 0x8a5a3b, [0.17, 0.55, 0.17], [0, 0.085, 0]).rotation.z = Math.PI / 2;
-  } else if (type === 'bill') {
-    part(g, 'box', 0x4ccf5a, [0.55, 0.09, 0.3], [0, 0.045, 0]);
-    part(g, 'box', 0xd9ffd2, [0.14, 0.096, 0.14], [0, 0.046, 0]);
-  } else if (type === 'box' || type === 'seabox') {
-    part(g, 'box', type === 'box' ? 0xc99a5b : 0x9b3b30, [0.55, 0.16, 0.4], [0, 0.08, 0]);
-    part(g, 'box', 0xfff3d6, [0.12, 0.17, 0.42], [0, 0.085, 0]);
-  } else {
-    const color = FISH_COLOR[type];
-    part(g, 'ball', color, [0.6, 0.18, 0.28], [0, 0.09, 0]);
-    if (type !== 'cut' && type !== 'sea') {
-      part(g, 'cone', color, [0.22, 0.2, 0.1], [-0.36, 0.09, 0]).rotation.z = -Math.PI / 2;
-      part(g, 'ball', 0x222222, [0.05, 0.05, 0.05], [0.18, 0.15, 0.1]);
-    }
-    if (type === 'grill' || type === 'seagrill') {
-      for (const x of [-0.08, 0.08]) part(g, 'box', 0x6b3410, [0.04, 0.03, 0.24], [x, 0.175, 0]);
-    }
-  }
-  return g;
-}
-
+let theme = null;
 const geometries = new Map();
+export function setTheme(next) { theme = next; geometries.clear(); }
+
 export function itemGeometry(type) {
-  if (!geometries.has(type)) geometries.set(type, merge(itemParts(type)));
+  if (!geometries.has(type)) {
+    const style = theme.items[type];
+    const g = new THREE.Group();
+    SHAPES[style.shape](g, style);
+    geometries.set(type, merge(g));
+  }
   return geometries.get(type);
 }
 export const item = (type) => {
@@ -93,175 +59,229 @@ export const item = (type) => {
   return mesh;
 };
 
-// 팔다리가 어깨·골반에서 움직이는 캐릭터
-export function person(coat, hood, hat = null) {
+// 머리가 큰 아기자기한 캐릭터. 팔다리는 어깨·골반에서 움직인다
+export function person(coat, trim, hat = null) {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const joint = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); body.add(p); return p; };
-  const legs = [-0.15, 0.15].map((x) => {
-    const leg = joint(x, 0.38);
-    part(leg, 'box', 0x4a3426, [0.18, 0.34, 0.2], [0, -0.17, 0]);
-    part(leg, 'ball', 0x2f2119, [0.22, 0.16, 0.34], [0, -0.33, 0.05]);
-    return leg;
-  });
-  part(body, 'tube', coat, [0.6, 0.55, 0.5], [0, 0.62, 0]);
-  part(body, 'ball', 0xffffff, [0.66, 0.16, 0.56], [0, 0.37, 0]);
-  part(body, 'box', 0x3a2a1e, [0.62, 0.07, 0.52], [0, 0.52, 0]);
-  part(body, 'ball', hood, [0.62, 0.6, 0.6], [0, 1.14, -0.03]);
-  part(body, 'ball', 0xffffff, [0.48, 0.46, 0.2], [0, 1.12, 0.2]);
-  part(body, 'ball', 0xf6c9a4, [0.36, 0.36, 0.2], [0, 1.11, 0.25]);
-  for (const x of [-0.08, 0.08]) part(body, 'ball', 0x222222, [0.05, 0.07, 0.04], [x, 1.14, 0.35]);
-  for (const x of [-0.12, 0.12]) part(body, 'ball', 0xf29a8a, [0.07, 0.05, 0.03], [x, 1.07, 0.34]);
-  if (hat !== null) part(body, 'ball', hat, [0.22, 0.22, 0.22], [0, 1.46, -0.03]);
-  const arms = [-0.36, 0.36].map((x) => {
-    const arm = joint(x, 0.84);
-    part(arm, 'ball', coat, [0.17, 0.44, 0.19], [0, -0.19, 0]);
-    part(arm, 'ball', 0x4a3426, [0.15, 0.15, 0.15], [0, -0.42, 0]);
-    return arm;
-  });
-  g.userData = { body, legs, arms, phase: 0, walk: 0 };
+  const joint = (x, y, build) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    const shape = new THREE.Group();
+    build(shape);
+    pivot.add(solid(shape));
+    body.add(pivot);
+    return pivot;
+  };
+  const legs = [-0.15, 0.15].map((x) => joint(x, 0.36, (leg) => {
+    part(leg, 'capsule', 0x5a4236, [0.18, 0.14, 0.18], [0, -0.13, 0]);
+    block(leg, 0x7a4f37, [0.23, 0.17, 0.33], [0, -0.28, 0.05], 0.08);
+    block(leg, 0xfff4e6, [0.24, 0.06, 0.34], [0, -0.21, 0.05], 0.03);
+  }));
+  const torso = new THREE.Group();
+  part(torso, 'capsule', coat, [0.64, 0.25, 0.54], [0, 0.58, 0]);
+  part(torso, 'torus', 0xfff8ee, [0.56, 0.48, 1.1], [0, 0.37, 0]).rotation.x = Math.PI / 2;
+  part(torso, 'torus', 0x5b3d2c, [0.62, 0.52, 0.45], [0, 0.55, 0]).rotation.x = Math.PI / 2;
+  block(torso, 0xf2c14e, [0.13, 0.1, 0.06], [0, 0.55, 0.27], 0.02);
+  part(torso, 'torus', trim, [0.44, 0.4, 1.3], [0, 0.85, 0]).rotation.x = Math.PI / 2;
+  block(torso, trim, [0.14, 0.3, 0.07], [0.14, 0.73, 0.25], 0.03);
+  body.add(solid(torso));
+
+  const head = new THREE.Group();
+  head.position.y = 1.18;
+  const skull = new THREE.Group();
+  part(skull, 'ball', coat, [0.78, 0.74, 0.72], [0, 0, -0.04]);
+  part(skull, 'torus', 0xfff8ee, [0.57, 0.55, 1.5], [0, -0.02, 0.22]);
+  part(skull, 'ball', 0xffd9bd, [0.55, 0.52, 0.34], [0, -0.03, 0.17]);
+  for (const x of [-0.11, 0.11]) {
+    part(skull, 'ball', 0x2b2024, [0.085, 0.11, 0.05], [x, -0.01, 0.335]);
+    part(skull, 'ball', 0xffffff, [0.03, 0.035, 0.02], [x + 0.018, 0.022, 0.362]);
+    part(skull, 'ball', 0xff9d93, [0.1, 0.06, 0.04], [x * 1.65, -0.1, 0.3]);
+  }
+  part(skull, 'torus', 0xb4524a, [0.08, 0.06, 0.12], [0, -0.115, 0.333]);
+  if (hat !== null) {
+    part(skull, 'ball', hat, [0.27, 0.27, 0.27], [0, 0.42, -0.05]);
+  } else {
+    for (const x of [-0.25, 0.25]) part(skull, 'ball', coat, [0.2, 0.22, 0.14], [x, 0.33, -0.05]);
+  }
+  head.add(solid(skull));
+  body.add(head);
+
+  const arms = [-0.38, 0.38].map((x) => joint(x, 0.8, (arm) => {
+    part(arm, 'capsule', coat, [0.19, 0.17, 0.19], [0, -0.16, 0]);
+    part(arm, 'torus', 0xfff8ee, [0.19, 0.19, 0.5], [0, -0.3, 0]).rotation.x = Math.PI / 2;
+    part(arm, 'ball', 0x8a5a3f, [0.18, 0.18, 0.18], [0, -0.38, 0]);
+  }));
+  g.userData = { body, head, legs, arms, phase: Math.random() * 6, walk: 0 };
   return g;
 }
 
-// 걷기: 팔다리가 엇갈려 흔들리고 몸이 들썩인다. 앞에 짐을 들면 팔을 내민다
+// 걷기: 팔다리가 엇갈려 흔들리고 몸이 통통 튄다. 서 있으면 숨 쉬며 두리번거린다
 export function animate(model, dt, moving, holding = false) {
   const u = model.userData;
   u.walk += ((moving ? 1 : 0) - u.walk) * Math.min(1, dt * 12);
-  u.phase += dt * (moving ? 13 : 3);
-  const swing = Math.sin(u.phase) * 0.85 * u.walk;
+  u.phase += dt * (moving ? 13 : 2.5);
+  const swing = Math.sin(u.phase) * 0.9 * u.walk;
   u.legs[0].rotation.x = swing;
   u.legs[1].rotation.x = -swing;
-  u.arms.forEach((arm, i) => { arm.rotation.x = holding ? -1.35 : (i ? swing : -swing) * 0.8; });
-  u.body.position.y = Math.abs(Math.cos(u.phase)) * 0.09 * u.walk + Math.sin(u.phase) * 0.012 * (1 - u.walk);
-  u.body.rotation.x = 0.14 * u.walk;
-}
-
-function treeParts() {
-  const g = new THREE.Group();
-  part(g, 'tube', 0x6b4a2e, [0.35, 0.6, 0.35], [0, 0.3, 0]);
-  [[1.9, 0.9], [1.5, 1.5], [1.05, 2.1]].forEach(([w, y]) => {
-    part(g, 'cone', 0x3f9d6a, [w, 1, w], [0, y, 0]);
-    part(g, 'cone', 0xffffff, [w * 0.45, 0.32, w * 0.45], [0, y + 0.36, 0]);
+  u.arms.forEach((arm, i) => {
+    arm.rotation.x = holding ? -1.35 : (i ? swing : -swing) * 0.85;
+    arm.rotation.z = (i ? 1 : -1) * (0.18 + (1 - u.walk) * Math.sin(u.phase) * 0.04);
   });
-  return g;
+  const hop = Math.abs(Math.cos(u.phase));
+  u.body.position.y = hop * 0.11 * u.walk;
+  u.body.scale.y = 1 + (hop - 0.5) * 0.07 * u.walk + Math.sin(u.phase) * 0.018 * (1 - u.walk);
+  u.body.rotation.x = 0.13 * u.walk;
+  u.body.rotation.z = Math.sin(u.phase) * 0.055 * u.walk;
+  u.head.rotation.z = -u.body.rotation.z * 0.7;
+  u.head.rotation.y = Math.sin(u.phase * 0.33) * 0.3 * (1 - u.walk);
 }
 
-function postParts() {
-  const g = new THREE.Group();
-  part(g, 'tube', 0x8a5a3b, [0.34, 0.9, 0.34], [0, 0.45, 0]);
-  part(g, 'cone', 0xc9a27a, [0.34, 0.3, 0.34], [0, 1.05, 0]);
-  return g;
-}
-
-function scatter(geometry, places) {
-  const mesh = instances(geometry, places.length, true);
-  const matrix = new THREE.Matrix4();
-  places.forEach(([x, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 0, z)));
-  mesh.count = places.length;
-  return mesh;
-}
-export const fence = (places) => scatter(merge(postParts()), places);
-export const forest = (places) => scatter(merge(treeParts()), places);
-
-function table(g, w, d, color = 0xb98553) {
-  part(g, 'box', color, [w, 0.16, d], [0, 0.65, 0]);
-  for (const x of [-w / 2 + 0.15, w / 2 - 0.15]) {
-    for (const z of [-d / 2 + 0.12, d / 2 - 0.12]) part(g, 'box', 0x7c5433, [0.14, 0.6, 0.14], [x, 0.3, z]);
+function table(g, w, d, color = 0xc98f58) {
+  block(g, color, [w, 0.18, d], [0, 0.66, 0], 0.07);
+  block(g, 0x8a5c39, [w - 0.2, 0.14, d - 0.16], [0, 0.54, 0], 0.04);
+  for (const x of [-w / 2 + 0.17, w / 2 - 0.17]) {
+    for (const z of [-d / 2 + 0.14, d / 2 - 0.14]) block(g, 0x7c5433, [0.16, 0.56, 0.16], [x, 0.28, z], 0.05);
   }
 }
 
-export function cutterTable() {
+const group = (still, moving = {}) => {
   const g = new THREE.Group();
-  table(g, 2.4, 0.9);
-  part(g, 'box', 0x9fb2c4, [0.7, 0.4, 0.55], [0, 0.93, 0]);
-  const blade = part(g, 'tube', 0xe8eef4, [0.55, 0.05, 0.55], [0, 1.25, 0]);
-  blade.rotation.x = Math.PI / 2;
-  part(blade, 'box', 0x9fb2c4, [0.9, 1.2, 0.12], [0, 0, 0]);
-  g.userData.blade = blade;
+  const parts = new THREE.Group();
+  still(parts);
+  g.add(solid(parts));
+  g.userData = moving;
+  return g;
+};
+
+export function cutterTable() {
+  const g = group((p) => {
+    table(p, 2.4, 0.95);
+    block(p, 0x8fc4d8, [0.76, 0.34, 0.6], [0, 0.91, 0], 0.12);
+    block(p, 0xf4e3c1, [0.5, 0.06, 0.55], [-0.75, 0.77, 0], 0.03);
+    part(p, 'ball', 0xff6b5e, [0.1, 0.1, 0.06], [-0.18, 0.95, 0.3]);
+    part(p, 'ball', 0x7ddc6b, [0.1, 0.1, 0.06], [0.02, 0.95, 0.3]);
+  });
+  const wheel = new THREE.Group();
+  const disc = part(wheel, 'tube', 0xeef3f8, [0.56, 0.05, 0.56], [0, 0, 0], { metalness: 0.6, roughness: 0.3 });
+  disc.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    part(wheel, 'cone', 0xeef3f8, [0.1, 0.12, 0.04], [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0]).rotation.z = a - Math.PI / 2;
+  }
+  part(wheel, 'ball', 0xf2874a, [0.16, 0.16, 0.12], [0, 0, 0]);
+  wheel.position.y = 1.3;
+  g.add(wheel);
+  g.userData.blade = wheel;
   return g;
 }
 
 export function seasonTable() {
-  const g = new THREE.Group();
-  table(g, 2, 0.9, 0xa9764a);
-  for (const [x, color] of [[-0.2, 0xd9483b], [0.2, 0xf2e3b6]]) {
-    part(g, 'tube', 0x7a5236, [0.34, 0.3, 0.34], [x, 0.88, 0]);
-    part(g, 'tube', color, [0.28, 0.04, 0.28], [x, 1.04, 0]);
-  }
-  return g;
+  return group((p) => {
+    table(p, 2.1, 0.95, 0xb9804f);
+    for (const [x, color] of [[-0.22, 0xe0503f], [0.22, 0xf6e6b4]]) {
+      part(p, 'ball', 0x9c6b43, [0.4, 0.36, 0.4], [x, 0.9, 0]);
+      part(p, 'torus', 0x7a5236, [0.34, 0.34, 0.6], [x, 1.06, 0]).rotation.x = Math.PI / 2;
+      part(p, 'ball', color, [0.28, 0.12, 0.28], [x, 1.06, 0]);
+    }
+    part(p, 'capsule', 0xd9a066, [0.05, 0.3, 0.05], [0.35, 1.2, 0]).rotation.z = -0.5;
+  });
 }
 
 export function packerTable() {
-  const g = new THREE.Group();
-  table(g, 2.2, 0.9, 0x8fa5bd);
-  part(g, 'box', 0xc99a5b, [0.5, 0.3, 0.5], [0, 0.88, 0]);
-  part(g, 'box', 0xfff3d6, [0.12, 0.32, 0.52], [0, 0.89, 0]);
-  return g;
+  return group((p) => {
+    table(p, 2.3, 0.95, 0x8fb4d9);
+    block(p, 0xd2a266, [0.52, 0.32, 0.5], [0, 0.91, 0], 0.07);
+    block(p, 0xff6b81, [0.12, 0.34, 0.52], [0, 0.92, 0], 0.03);
+    for (const x of [-0.08, 0.08]) part(p, 'torus', 0xff6b81, [0.16, 0.16, 0.6], [x, 1.14, 0]).rotation.z = x * 6;
+  });
 }
 
 export function counterTable() {
-  const g = new THREE.Group();
-  table(g, 4.2, 0.9);
-  return g;
+  return group((p) => {
+    table(p, 4.3, 0.95);
+    // 앞을 두른 줄무늬 천
+    for (let i = 0; i < 12; i++) {
+      const x = -1.93 + i * 0.351;
+      const color = i % 2 ? 0xfff6e8 : 0xe8574d;
+      block(p, color, [0.352, 0.34, 0.05], [x, 0.45, 0.49], 0.02);
+      part(p, 'ball', color, [0.35, 0.22, 0.05], [x, 0.28, 0.49]);
+    }
+  });
 }
 
 export function campfire() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    part(g, 'ball', 0x777d86, [0.42, 0.28, 0.42], [Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75]);
-  }
-  for (const r of [0.7, -0.7]) part(g, 'box', 0x5a3a22, [1, 0.16, 0.18], [0, 0.12, 0]).rotation.y = r;
-  const flames = [[0, 0xff7a1a, 0.7], [0.18, 0xffc02e, 0.45], [-0.2, 0xff4d1a, 0.5]].map(([x, color, size]) =>
-    part(g, 'cone', color, [size, size * 1.3, size], [x, 0.3 + size * 0.5, 0], { emissive: color }));
-  for (const x of [-1, 1]) part(g, 'box', 0x7c5433, [0.12, 1.5, 0.12], [x, 0.75, 0]);
-  part(g, 'box', 0x7c5433, [2.1, 0.07, 0.07], [0, 1.4, 0]);
+  const g = group((p) => {
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      part(p, 'ball', i % 2 ? 0x9aa0ab : 0x7d848f, [0.4, 0.3, 0.4], [Math.cos(a) * 0.76, 0.12, Math.sin(a) * 0.76]);
+    }
+    for (const r of [0.7, -0.7, 0]) part(p, 'capsule', 0x6b4128, [0.18, 0.45, 0.18], [0, 0.14, 0]).rotation.set(0, r, Math.PI / 2);
+    for (const x of [-1, 1]) {
+      block(p, 0x8a5c39, [0.14, 1.55, 0.14], [x, 0.77, 0], 0.05);
+      part(p, 'ball', 0x8a5c39, [0.22, 0.16, 0.22], [x, 1.58, 0]);
+    }
+  });
+  const flames = [[0, 0xff7a1a, 0.7], [0.2, 0xffc02e, 0.46], [-0.22, 0xff4d1a, 0.5]].map(([x, color, size]) => {
+    const flame = part(g, 'cone', color, [size, size * 1.3, size], [x, 0.3 + size * 0.5, 0], { emissive: color, emissiveIntensity: 0.9 });
+    flame.castShadow = false;
+    return flame;
+  });
   const spit = new THREE.Group();
   spit.position.y = 1.4;
+  part(spit, 'tube', 0x6b4a2e, [0.06, 2.15, 0.06], [0, 0, 0]).rotation.z = Math.PI / 2;
   const roast = item('grill');
   roast.scale.setScalar(1.7);
-  roast.position.y = -0.15;
+  roast.position.y = -0.17;
   spit.add(roast);
   g.add(spit);
-  g.userData = { flames, spit };
+  const light = new THREE.PointLight(0xff8a2a, 5, 6, 1.6);
+  light.position.set(0, 1.1, 0.6);
+  g.add(light);
+  Object.assign(g.userData, { flames, spit, light });
   return g;
 }
 
 export function trashBin() {
-  const g = new THREE.Group();
-  part(g, 'tube', 0x66788c, [0.8, 0.75, 0.8], [0, 0.375, 0]);
-  part(g, 'tube', 0x39434f, [0.66, 0.02, 0.66], [0, 0.76, 0]);
-  return g;
-}
-
-export function pool() {
-  const g = new THREE.Group();
-  part(g, 'box', 0xeaf6ff, [3.3, 0.12, 5], [0, 0, 0]);
-  part(g, 'box', 0x4aa8e0, [2.9, 0.14, 4.6], [0, 0.01, 0]);
-  return g;
+  return group((p) => {
+    part(p, 'tube', 0x7f9ab5, [0.82, 0.74, 0.82], [0, 0.37, 0]);
+    for (const y of [0.14, 0.62]) part(p, 'torus', 0x5d738c, [0.83, 0.83, 0.5], [0, y, 0]).rotation.x = Math.PI / 2;
+    part(p, 'tube', 0x39434f, [0.68, 0.02, 0.68], [0, 0.75, 0]);
+  });
 }
 
 export function belt(path) {
-  const g = new THREE.Group();
-  for (let i = 0; i + 1 < path.length; i++) {
-    const [ax, az] = path[i];
-    const [bx, bz] = path[i + 1];
-    const length = Math.hypot(bx - ax, bz - az);
-    const strip = new THREE.Group();
-    part(strip, 'box', 0x4c5766, [0.45, 0.1, length + 0.45], [0, 0.55, 0]);
-    for (let z = -length / 2; z <= length / 2; z += 0.45) part(strip, 'box', 0xf2c14e, [0.4, 0.02, 0.08], [0, 0.61, z]);
-    part(strip, 'box', 0x39434f, [0.12, 0.5, 0.12], [0, 0.25, 0]);
-    strip.position.set((ax + bx) / 2, 0, (az + bz) / 2);
-    strip.rotation.y = Math.atan2(bx - ax, bz - az);
-    g.add(strip);
-  }
-  return g;
+  return group((p) => {
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [ax, az] = path[i];
+      const [bx, bz] = path[i + 1];
+      const length = Math.hypot(bx - ax, bz - az);
+      const strip = new THREE.Group();
+      block(strip, 0x55606f, [0.46, 0.1, length + 0.46], [0, 0.55, 0], 0.05);
+      for (const x of [-0.27, 0.27]) block(strip, 0xf4b942, [0.09, 0.16, length + 0.5], [x, 0.56, 0], 0.04);
+      for (let z = -length / 2; z <= length / 2; z += 0.4) part(strip, 'tube', 0x8b97a8, [0.07, 0.4, 0.07], [0, 0.595, z]).rotation.z = Math.PI / 2;
+      for (let z = -length / 2 + 0.2; z <= length / 2; z += 1.4) {
+        for (const x of [-0.18, 0.18]) block(strip, 0x39434f, [0.11, 0.5, 0.11], [x, 0.25, z], 0.04);
+      }
+      strip.position.set((ax + bx) / 2, 0, (az + bz) / 2);
+      strip.rotation.y = Math.atan2(bx - ax, bz - az);
+      p.add(strip);
+    }
+  });
 }
 
 export function arrow() {
   const g = new THREE.Group();
-  part(g, 'box', 0x3fd34f, [0.28, 0.5, 0.18], [0, 0.55, 0], { emissive: 0x1c6b24 });
-  part(g, 'cone', 0x3fd34f, [0.75, 0.5, 0.4], [0, 0.05, 0], { emissive: 0x1c6b24 }).rotation.z = Math.PI;
+  const glow = { emissive: 0x2a9a3c, emissiveIntensity: 0.6 };
+  block(g, 0x4be05c, [0.28, 0.46, 0.2], [0, 0.55, 0], 0.09, glow);
+  part(g, 'cone', 0x4be05c, [0.74, 0.5, 0.42], [0, 0.1, 0], glow).rotation.z = Math.PI;
   return g;
+}
+
+export function harpoon() {
+  return group((p) => {
+    part(p, 'capsule', 0x9c6b43, [0.08, 0.6, 0.08], [0, 0, 0]);
+    part(p, 'cone', 0xdfe6ee, [0.18, 0.34, 0.1], [0, -0.82, 0]).rotation.z = Math.PI;
+    part(p, 'torus', 0xe8574d, [0.12, 0.12, 0.6], [0, 0.55, 0]).rotation.x = Math.PI / 2;
+  });
 }

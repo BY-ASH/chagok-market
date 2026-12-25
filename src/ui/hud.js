@@ -1,9 +1,11 @@
 import { available, remaining } from '../game/shop.js';
 import { tip } from '../game/hint.js';
+import { STAGES } from '../data/stages.js';
+import { isUnlocked } from '../game/progress.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 
-export function createHud(root, stage, { settings, onSettings, onRestart, onFinish, alreadyDone }) {
+export function createHud(root, stage, { settings, progress, onSettings, onRestart, onFinish, onStage, alreadyDone }) {
   const $ = (id) => root.querySelector(id);
   const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
   const done = $('#done');
@@ -31,7 +33,37 @@ export function createHud(root, stage, { settings, onSettings, onRestart, onFini
   $('#again').addEventListener('click', restart);
   $('#keep').addEventListener('click', () => { dismissed = true; done.hidden = true; });
 
+  // 스테이지 목록: 깬 곳은 별, 다음 곳은 열림, 아직 없는 곳은 준비 중
+  const map = $('#stages');
+  function showStages() {
+    const records = progress();
+    $('#stageList').replaceChildren(...STAGES.map((entry) => {
+      const open = Boolean(entry.data) && isUnlocked(records, entry.number);
+      const record = records[entry.id];
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'stage';
+      card.disabled = !open;
+      const note = !entry.data ? '준비 중' : !open ? '🔒 앞 스테이지를 깨면 열려요' : record ? `${'★'.repeat(record.stars)}${'☆'.repeat(3 - record.stars)}  ${clock(record.best)}` : '▶ 시작하기';
+      for (const [tag, value] of [['i', entry.icon], ['b', `${entry.number}. ${entry.name}`], ['small', note]]) {
+        const piece = document.createElement(tag);
+        piece.textContent = value;
+        card.append(piece);
+      }
+      card.addEventListener('click', () => { map.hidden = true; onStage(entry); });
+      const row = document.createElement('li');
+      row.append(card);
+      return row;
+    }));
+    menu.hidden = done.hidden = true;
+    map.hidden = false;
+  }
+  $('#map').addEventListener('click', showStages);
+  $('#doneMap').addEventListener('click', () => { dismissed = true; showStages(); });
+  showStages();
+
   return {
+    get choosing() { return !map.hidden; },
     banner(text) {
       set(banner, text);
       banner.hidden = false;
@@ -49,7 +81,7 @@ export function createHud(root, stage, { settings, onSettings, onRestart, onFini
         set($('#goalText'), `다음: ${goal.name} $${left}`);
         $('#goalBar').style.width = `${Math.min(100, (state.money / left) * 100)}%`;
       }
-      const words = tip(state);
+      const words = tip(state, stage);
       $('#tip').hidden = !words;
       set($('#tip'), words);
 
@@ -59,8 +91,9 @@ export function createHud(root, stage, { settings, onSettings, onRestart, onFini
 
       if (state.done && !dismissed && done.hidden) {
         const seconds = state.stats.seconds;
-        const stars = seconds <= 12 * 60 ? 3 : seconds <= 18 * 60 ? 2 : 1;
-        const best = onFinish(seconds);
+        const { best, stars } = onFinish(seconds);
+        const next = STAGES[STAGES.findIndex((s) => s.id === stage.id) + 1];
+        set($('#next'), next ? `다음 스테이지: ${next.icon} ${next.name}${next.data ? '' : ' (준비 중)'}` : '모든 스테이지를 깼어요!');
         set($('#stars'), '★'.repeat(stars) + '☆'.repeat(3 - stars));
         set($('#result'), `걸린 시간 ${clock(seconds)} · 최고 ${clock(best)} · 판 생선 ${state.stats.sold}개`);
         done.hidden = false;

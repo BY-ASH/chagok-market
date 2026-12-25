@@ -5,6 +5,7 @@ import { STAGES, stageById } from '../src/data/stages.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { readProgress, finishStage, isUnlocked, starsFor } from '../src/game/progress.js';
 import { tip } from '../src/game/hint.js';
+import { loadSave, writeSave, loadProgress } from '../src/game/storage.js';
 
 test('스테이지는 10개, 지금은 1번만 플레이', () => {
   assert.equal(STAGES.length, 10);
@@ -48,4 +49,21 @@ test('별점과 최고 기록, 다음 스테이지 열림', () => {
   assert.equal(isUnlocked(p, 2), true);
   assert.deepEqual(readProgress(JSON.stringify(p)), p);
   for (const bad of ['{', 'null', '[1]', '{"fish":{"best":-1,"stars":9}}']) assert.deepEqual(readProgress(bad), {});
+});
+
+const memory = (start = {}) => {
+  const data = { ...start };
+  return { data, get: (k) => data[k] ?? null, set: (k, v) => { data[k] = v; }, remove: (k) => { delete data[k]; } };
+};
+
+test('틀 바꾸기 전의 저장과 최고 기록을 이어받는다', () => {
+  const s = newGame(); s.money = 77;
+  const store = memory({ 'game3.save': serialize(s), 'game3.best': '800' });
+  assert.equal(loadSave(store, STAGE).money, 77);
+  assert.deepEqual(loadProgress(store).fish, { best: 800, stars: 2 });
+  writeSave(store, s, STAGE);
+  assert.equal(store.data['game3.save'], undefined); // 새 자리로 옮김
+  assert.equal(loadSave(store, STAGE).money, 77);
+  assert.equal(loadSave(memory(), STAGE), null);
+  assert.deepEqual(loadProgress(memory()), {});
 });
