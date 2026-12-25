@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>눈마을 생선가게</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#c99b77">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,20 +16,34 @@
   <div id="pad"></div>
   <div id="hud">
     <div class="top">
-      <div id="progress"></div>
-      <div id="money">$0</div>
+      <div id="progress" class="chip"></div>
+      <div id="money" class="chip">$0</div>
     </div>
-    <div class="buttons">
-      <button id="mute" type="button" aria-label="소리 켜기 끄기">🔊</button>
-      <button id="reset" type="button" aria-label="처음부터">↻</button>
-    </div>
+    <div id="goal"><i id="goalBar"></i><span id="goalText"></span></div>
+    <button id="gear" type="button" aria-label="설정">⚙</button>
+    <div id="banner" hidden></div>
+    <div id="tip" hidden></div>
     <div id="pointer" hidden>➤</div>
-    <div id="done" hidden>
+    <div id="menu" class="cover" hidden>
+      <div class="card">
+        <h2>설정</h2>
+        <button id="sound" type="button"></button>
+        <button id="music" type="button"></button>
+        <button id="vibrate" type="button"></button>
+        <button id="full" type="button">전체 화면</button>
+        <p>홈 화면에 추가하면 주소창 없이 할 수 있어요.<br>브라우저 메뉴(⋮ 또는 공유) → 홈 화면에 추가</p>
+        <button id="restart" type="button" class="danger">처음부터</button>
+        <button id="close" type="button">닫기</button>
+      </div>
+    </div>
+    <div id="done" class="cover" hidden>
       <div class="card">
         <h1>가게 완성!</h1>
+        <div id="stars"></div>
         <p id="result"></p>
+        <p>다음 스테이지: 💎 보석 채굴 (준비 중)</p>
         <button id="keep" type="button">계속 구경하기</button>
-        <button id="restart" type="button">처음부터</button>
+        <button id="again" type="button">처음부터</button>
       </div>
     </div>
   </div>

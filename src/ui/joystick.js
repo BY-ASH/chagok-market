@@ -30,7 +30,7 @@ export function createJoystick(element) {
   };
 
   element.addEventListener('pointerdown', (e) => {
-    if (id !== null) return; // 첫 손가락만 따른다
+    if (id !== null || !e.isPrimary || e.button > 0) return; // 첫 손가락만 따른다
     id = e.pointerId;
     start = { x: e.clientX, y: e.clientY };
     element.setPointerCapture(id);
@@ -42,12 +42,14 @@ export function createJoystick(element) {
     drag = joystickVector(start, { x: e.clientX, y: e.clientY });
     ring.firstChild.style.transform = `translate(${drag.dx * 40}px, ${drag.dz * 40}px)`;
   });
-  for (const type of ['pointerup', 'pointercancel']) {
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     element.addEventListener(type, (e) => { if (e.pointerId === id) stop(); });
   }
-  window.addEventListener('keydown', (e) => { if (KEYS[e.code]) { held.add(e.code); e.preventDefault(); } });
+  window.addEventListener('keydown', (e) => { if (KEYS[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { held.add(e.code); e.preventDefault(); } });
   window.addEventListener('keyup', (e) => held.delete(e.code));
-  window.addEventListener('blur', () => { held.clear(); stop(); });
+  const release = () => { held.clear(); stop(); };
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', release);
 
   return {
     read() {

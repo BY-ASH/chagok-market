@@ -9,8 +9,8 @@ export function mat(color, extra = {}) {
 
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  ball: new THREE.SphereGeometry(0.5, 16, 12),
-  tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+  ball: new THREE.SphereGeometry(0.5, 14, 10),
+  tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 12),
   cone: new THREE.ConeGeometry(0.5, 1, 10),
 };
 
@@ -24,50 +24,120 @@ function part(parent, shape, color, [w, h, d], [x, y, z], extra) {
   return mesh;
 }
 
+// 여러 도형을 색까지 담은 하나의 모양으로 합친다 (그리기 횟수를 줄인다)
+function merge(group) {
+  group.updateMatrixWorld(true);
+  const position = [];
+  const normal = [];
+  const color = [];
+  group.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const geometry = mesh.geometry.toNonIndexed().applyMatrix4(mesh.matrixWorld);
+    position.push(...geometry.attributes.position.array);
+    normal.push(...geometry.attributes.normal.array);
+    const c = mesh.material.color;
+    for (let i = 0; i < geometry.attributes.position.count; i++) color.push(c.r, c.g, c.b);
+    geometry.dispose();
+  });
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  merged.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  return merged;
+}
+const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+export function instances(geometry, capacity, shadow = false) {
+  const mesh = new THREE.InstancedMesh(geometry, painted, capacity);
+  mesh.count = 0;
+  mesh.castShadow = shadow;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 const FISH_COLOR = { fish: 0x6fa8dc, cut: 0xf4a9a0, sea: 0xd9645a, grill: 0xd9822b, seagrill: 0xb8432a };
 
-export function item(type) {
-  if (type === 'wood') return log();
+function itemParts(type) {
   const g = new THREE.Group();
-  if (type === 'box' || type === 'seabox') {
+  if (type === 'wood') {
+    part(g, 'tube', 0x8a5a3b, [0.17, 0.55, 0.17], [0, 0.085, 0]).rotation.z = Math.PI / 2;
+  } else if (type === 'bill') {
+    part(g, 'box', 0x4ccf5a, [0.55, 0.09, 0.3], [0, 0.045, 0]);
+    part(g, 'box', 0xd9ffd2, [0.14, 0.096, 0.14], [0, 0.046, 0]);
+  } else if (type === 'box' || type === 'seabox') {
     part(g, 'box', type === 'box' ? 0xc99a5b : 0x9b3b30, [0.55, 0.16, 0.4], [0, 0.08, 0]);
     part(g, 'box', 0xfff3d6, [0.12, 0.17, 0.42], [0, 0.085, 0]);
-    return g;
-  }
-  const color = FISH_COLOR[type];
-  part(g, 'ball', color, [0.6, 0.18, 0.28], [0, 0.09, 0]);
-  if (type !== 'cut' && type !== 'sea') {
-    part(g, 'cone', color, [0.22, 0.2, 0.1], [-0.36, 0.09, 0]).rotation.z = -Math.PI / 2;
-    part(g, 'ball', 0x222222, [0.05, 0.05, 0.05], [0.18, 0.15, 0.1]);
-  }
-  if (type === 'grill' || type === 'seagrill') {
-    for (const x of [-0.08, 0.08]) part(g, 'box', 0x6b3410, [0.04, 0.03, 0.24], [x, 0.175, 0]);
+  } else {
+    const color = FISH_COLOR[type];
+    part(g, 'ball', color, [0.6, 0.18, 0.28], [0, 0.09, 0]);
+    if (type !== 'cut' && type !== 'sea') {
+      part(g, 'cone', color, [0.22, 0.2, 0.1], [-0.36, 0.09, 0]).rotation.z = -Math.PI / 2;
+      part(g, 'ball', 0x222222, [0.05, 0.05, 0.05], [0.18, 0.15, 0.1]);
+    }
+    if (type === 'grill' || type === 'seagrill') {
+      for (const x of [-0.08, 0.08]) part(g, 'box', 0x6b3410, [0.04, 0.03, 0.24], [x, 0.175, 0]);
+    }
   }
   return g;
 }
 
-export function bill() {
+const geometries = new Map();
+export function itemGeometry(type) {
+  if (!geometries.has(type)) geometries.set(type, merge(itemParts(type)));
+  return geometries.get(type);
+}
+export const item = (type) => {
+  const mesh = new THREE.Mesh(itemGeometry(type), painted);
+  mesh.castShadow = true;
+  return mesh;
+};
+
+// 팔다리가 어깨·골반에서 움직이는 캐릭터
+export function person(coat, hood, hat = null) {
   const g = new THREE.Group();
-  part(g, 'box', 0x4ccf5a, [0.55, 0.09, 0.3], [0, 0.045, 0]);
-  part(g, 'box', 0xd9ffd2, [0.14, 0.092, 0.14], [0, 0.046, 0]);
+  const body = new THREE.Group();
+  g.add(body);
+  const joint = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); body.add(p); return p; };
+  const legs = [-0.15, 0.15].map((x) => {
+    const leg = joint(x, 0.38);
+    part(leg, 'box', 0x4a3426, [0.18, 0.34, 0.2], [0, -0.17, 0]);
+    part(leg, 'ball', 0x2f2119, [0.22, 0.16, 0.34], [0, -0.33, 0.05]);
+    return leg;
+  });
+  part(body, 'tube', coat, [0.6, 0.55, 0.5], [0, 0.62, 0]);
+  part(body, 'ball', 0xffffff, [0.66, 0.16, 0.56], [0, 0.37, 0]);
+  part(body, 'box', 0x3a2a1e, [0.62, 0.07, 0.52], [0, 0.52, 0]);
+  part(body, 'ball', hood, [0.62, 0.6, 0.6], [0, 1.14, -0.03]);
+  part(body, 'ball', 0xffffff, [0.48, 0.46, 0.2], [0, 1.12, 0.2]);
+  part(body, 'ball', 0xf6c9a4, [0.36, 0.36, 0.2], [0, 1.11, 0.25]);
+  for (const x of [-0.08, 0.08]) part(body, 'ball', 0x222222, [0.05, 0.07, 0.04], [x, 1.14, 0.35]);
+  for (const x of [-0.12, 0.12]) part(body, 'ball', 0xf29a8a, [0.07, 0.05, 0.03], [x, 1.07, 0.34]);
+  if (hat !== null) part(body, 'ball', hat, [0.22, 0.22, 0.22], [0, 1.46, -0.03]);
+  const arms = [-0.36, 0.36].map((x) => {
+    const arm = joint(x, 0.84);
+    part(arm, 'ball', coat, [0.17, 0.44, 0.19], [0, -0.19, 0]);
+    part(arm, 'ball', 0x4a3426, [0.15, 0.15, 0.15], [0, -0.42, 0]);
+    return arm;
+  });
+  g.userData = { body, legs, arms, phase: 0, walk: 0 };
   return g;
 }
 
-export function person(coat, hood) {
-  const g = new THREE.Group();
-  const legs = [-0.15, 0.15].map((x) => part(g, 'box', 0x4a3426, [0.18, 0.35, 0.22], [x, 0.175, 0]));
-  part(g, 'tube', coat, [0.62, 0.55, 0.52], [0, 0.6, 0]);
-  part(g, 'ball', 0xffffff, [0.66, 0.16, 0.56], [0, 0.35, 0]);
-  part(g, 'ball', hood, [0.62, 0.6, 0.6], [0, 1.12, -0.03]);
-  part(g, 'ball', 0xffffff, [0.48, 0.46, 0.2], [0, 1.1, 0.2]);
-  part(g, 'ball', 0xf6c9a4, [0.36, 0.36, 0.2], [0, 1.09, 0.25]);
-  for (const x of [-0.08, 0.08]) part(g, 'ball', 0x222222, [0.05, 0.07, 0.04], [x, 1.12, 0.35]);
-  for (const x of [-0.37, 0.37]) part(g, 'ball', coat, [0.18, 0.42, 0.2], [x, 0.62, 0]);
-  g.userData.legs = legs;
-  return g;
+// 걷기: 팔다리가 엇갈려 흔들리고 몸이 들썩인다. 앞에 짐을 들면 팔을 내민다
+export function animate(model, dt, moving, holding = false) {
+  const u = model.userData;
+  u.walk += ((moving ? 1 : 0) - u.walk) * Math.min(1, dt * 12);
+  u.phase += dt * (moving ? 13 : 3);
+  const swing = Math.sin(u.phase) * 0.85 * u.walk;
+  u.legs[0].rotation.x = swing;
+  u.legs[1].rotation.x = -swing;
+  u.arms.forEach((arm, i) => { arm.rotation.x = holding ? -1.35 : (i ? swing : -swing) * 0.8; });
+  u.body.position.y = Math.abs(Math.cos(u.phase)) * 0.09 * u.walk + Math.sin(u.phase) * 0.012 * (1 - u.walk);
+  u.body.rotation.x = 0.14 * u.walk;
 }
 
-export function tree() {
+function treeParts() {
   const g = new THREE.Group();
   part(g, 'tube', 0x6b4a2e, [0.35, 0.6, 0.35], [0, 0.3, 0]);
   [[1.9, 0.9], [1.5, 1.5], [1.05, 2.1]].forEach(([w, y]) => {
@@ -77,12 +147,22 @@ export function tree() {
   return g;
 }
 
-export function fencePost() {
+function postParts() {
   const g = new THREE.Group();
   part(g, 'tube', 0x8a5a3b, [0.34, 0.9, 0.34], [0, 0.45, 0]);
   part(g, 'cone', 0xc9a27a, [0.34, 0.3, 0.34], [0, 1.05, 0]);
   return g;
 }
+
+function scatter(geometry, places) {
+  const mesh = instances(geometry, places.length, true);
+  const matrix = new THREE.Matrix4();
+  places.forEach(([x, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 0, z)));
+  mesh.count = places.length;
+  return mesh;
+}
+export const fence = (places) => scatter(merge(postParts()), places);
+export const forest = (places) => scatter(merge(treeParts()), places);
 
 function table(g, w, d, color = 0xb98553) {
   part(g, 'box', color, [w, 0.16, d], [0, 0.65, 0]);
@@ -93,11 +173,36 @@ function table(g, w, d, color = 0xb98553) {
 
 export function cutterTable() {
   const g = new THREE.Group();
-  table(g, 1.9, 0.9);
+  table(g, 2.4, 0.9);
   part(g, 'box', 0x9fb2c4, [0.7, 0.4, 0.55], [0, 0.93, 0]);
   const blade = part(g, 'tube', 0xe8eef4, [0.55, 0.05, 0.55], [0, 1.25, 0]);
   blade.rotation.x = Math.PI / 2;
+  part(blade, 'box', 0x9fb2c4, [0.9, 1.2, 0.12], [0, 0, 0]);
   g.userData.blade = blade;
+  return g;
+}
+
+export function seasonTable() {
+  const g = new THREE.Group();
+  table(g, 2, 0.9, 0xa9764a);
+  for (const [x, color] of [[-0.2, 0xd9483b], [0.2, 0xf2e3b6]]) {
+    part(g, 'tube', 0x7a5236, [0.34, 0.3, 0.34], [x, 0.88, 0]);
+    part(g, 'tube', color, [0.28, 0.04, 0.28], [x, 1.04, 0]);
+  }
+  return g;
+}
+
+export function packerTable() {
+  const g = new THREE.Group();
+  table(g, 2.2, 0.9, 0x8fa5bd);
+  part(g, 'box', 0xc99a5b, [0.5, 0.3, 0.5], [0, 0.88, 0]);
+  part(g, 'box', 0xfff3d6, [0.12, 0.32, 0.52], [0, 0.89, 0]);
+  return g;
+}
+
+export function counterTable() {
+  const g = new THREE.Group();
+  table(g, 4.2, 0.9);
   return g;
 }
 
@@ -123,44 +228,6 @@ export function campfire() {
   return g;
 }
 
-export function seasonTable() {
-  const g = new THREE.Group();
-  table(g, 1.5, 0.9, 0xa9764a);
-  for (const [x, color] of [[-0.25, 0xd9483b], [0.25, 0xf2e3b6]]) {
-    part(g, 'tube', 0x7a5236, [0.4, 0.3, 0.4], [x, 0.88, 0]);
-    part(g, 'tube', color, [0.32, 0.04, 0.32], [x, 1.04, 0]);
-  }
-  return g;
-}
-
-export function packerTable() {
-  const g = new THREE.Group();
-  table(g, 1.6, 0.9, 0x8fa5bd);
-  part(g, 'box', 0xc99a5b, [0.6, 0.3, 0.5], [0, 0.88, 0]);
-  part(g, 'box', 0xfff3d6, [0.14, 0.32, 0.52], [0, 0.89, 0]);
-  return g;
-}
-
-export function log() {
-  const g = new THREE.Group();
-  const trunk = part(g, 'tube', 0x8a5a3b, [0.17, 0.55, 0.17], [0, 0.09, 0]);
-  trunk.rotation.z = Math.PI / 2;
-  return g;
-}
-
-export function belt(length) {
-  const g = new THREE.Group();
-  part(g, 'box', 0x4c5766, [0.45, 0.08, length], [0, 0.04, 0]);
-  for (let z = -length / 2 + 0.2; z < length / 2; z += 0.4) part(g, 'box', 0xf2c14e, [0.4, 0.02, 0.08], [0, 0.09, z]);
-  return g;
-}
-
-export function counterTable() {
-  const g = new THREE.Group();
-  table(g, 2.8, 0.85);
-  return g;
-}
-
 export function trashBin() {
   const g = new THREE.Group();
   part(g, 'tube', 0x66788c, [0.8, 0.75, 0.8], [0, 0.375, 0]);
@@ -170,95 +237,31 @@ export function trashBin() {
 
 export function pool() {
   const g = new THREE.Group();
-  part(g, 'box', 0xeaf6ff, [2.9, 0.12, 4.4], [0, 0.0, 0]);
-  part(g, 'box', 0x4aa8e0, [2.5, 0.14, 4], [0, 0.01, 0]);
+  part(g, 'box', 0xeaf6ff, [3.3, 0.12, 5], [0, 0, 0]);
+  part(g, 'box', 0x4aa8e0, [2.9, 0.14, 4.6], [0, 0.01, 0]);
+  return g;
+}
+
+export function belt(path) {
+  const g = new THREE.Group();
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [ax, az] = path[i];
+    const [bx, bz] = path[i + 1];
+    const length = Math.hypot(bx - ax, bz - az);
+    const strip = new THREE.Group();
+    part(strip, 'box', 0x4c5766, [0.45, 0.1, length + 0.45], [0, 0.55, 0]);
+    for (let z = -length / 2; z <= length / 2; z += 0.45) part(strip, 'box', 0xf2c14e, [0.4, 0.02, 0.08], [0, 0.61, z]);
+    part(strip, 'box', 0x39434f, [0.12, 0.5, 0.12], [0, 0.25, 0]);
+    strip.position.set((ax + bx) / 2, 0, (az + bz) / 2);
+    strip.rotation.y = Math.atan2(bx - ax, bz - az);
+    g.add(strip);
+  }
   return g;
 }
 
 export function arrow() {
   const g = new THREE.Group();
   part(g, 'box', 0x3fd34f, [0.28, 0.5, 0.18], [0, 0.55, 0], { emissive: 0x1c6b24 });
-  const tip = part(g, 'cone', 0x3fd34f, [0.75, 0.5, 0.4], [0, 0.05, 0], { emissive: 0x1c6b24 });
-  tip.rotation.z = Math.PI;
+  part(g, 'cone', 0x3fd34f, [0.75, 0.5, 0.4], [0, 0.05, 0], { emissive: 0x1c6b24 }).rotation.z = Math.PI;
   return g;
-}
-
-// 글자를 그린 그림: 말풍선(sprite)과 바닥 칸에 쓴다
-function canvasTexture(width, height, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d'));
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-export function bubble(text) {
-  const texture = canvasTexture(192, 112, (c) => {
-    c.fillStyle = '#fff';
-    c.strokeStyle = '#33404f';
-    c.lineWidth = 6;
-    c.beginPath();
-    c.moveTo(34, 4);
-    c.arcTo(188, 4, 188, 92, 30);
-    c.arcTo(188, 92, 4, 92, 30);
-    c.arcTo(4, 92, 4, 4, 30);
-    c.arcTo(4, 4, 188, 4, 30);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(80, 92);
-    c.lineTo(96, 110);
-    c.lineTo(112, 92);
-    c.fill();
-    c.fillStyle = '#223';
-    c.font = 'bold 46px system-ui';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, 96, 50);
-  });
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-  sprite.scale.set(1.2, 0.7, 1);
-  return sprite;
-}
-
-export function shopMark(name, price, size) {
-  const texture = canvasTexture(256, 256, (c) => {
-    c.fillStyle = 'rgba(30, 70, 45, .72)';
-    c.fillRect(0, 0, 256, 256);
-    c.strokeStyle = '#7dff8c';
-    c.lineWidth = 12;
-    c.setLineDash([34, 18]);
-    c.strokeRect(8, 8, 240, 240);
-    c.fillStyle = '#fff';
-    c.textAlign = 'center';
-    c.font = 'bold 46px system-ui';
-    c.fillText(name, 128, 108, 224);
-    c.fillStyle = '#9dff9d';
-    c.font = 'bold 62px system-ui';
-    c.fillText(price, 128, 190, 224);
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
-  mesh.rotation.x = -Math.PI / 2;
-  return mesh;
-}
-
-export function floorMark(text, size) {
-  const texture = canvasTexture(128, 128, (c) => {
-    c.strokeStyle = '#fff';
-    c.lineWidth = 8;
-    c.setLineDash([20, 12]);
-    c.strokeRect(6, 6, 116, 116);
-    c.fillStyle = '#fff';
-    c.font = 'bold 36px system-ui';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, 64, 66);
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.02;
-  return mesh;
 }

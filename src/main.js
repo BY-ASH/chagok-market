@@ -7,52 +7,91 @@ import { createJoystick } from './ui/joystick.js';
 import { createHud } from './ui/hud.js';
 import { createAudio } from './audio.js';
 
-const KEY = 'game3.save';
 // 저장 공간을 못 쓰는 환경에서도 게임은 계속된다
 const storage = {
-  get() { try { return localStorage.getItem(KEY); } catch { return null; } },
-  set(value) { try { localStorage.setItem(KEY, value); } catch { /* 저장 불가 */ } },
-  clear() { try { localStorage.removeItem(KEY); } catch { /* 저장 불가 */ } },
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* 저장 불가 */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* 저장 불가 */ } },
 };
+const SAVE = 'game3.save';
+const SETTINGS = 'game3.settings';
+const BEST = 'game3.best';
 
-let state = deserialize(storage.get(), STAGE) ?? createState(STAGE, Date.now());
+const settings = { sound: true, music: true, vibrate: true };
+try {
+  const saved = JSON.parse(storage.get(SETTINGS));
+  for (const key of Object.keys(settings)) if (typeof saved?.[key] === 'boolean') settings[key] = saved[key];
+} catch { /* 처음 값 사용 */ }
+
+let state = deserialize(storage.get(SAVE), STAGE) ?? createState(STAGE, Date.now());
 let restarting = false;
-const save = () => { if (!restarting) storage.set(serialize(state)); };
+const save = () => { if (!restarting) storage.set(SAVE, serialize(state)); };
 
-const view = createView(document.getElementById('scene'), STAGE);
-const pad = document.getElementById('pad');
-const stick = createJoystick(pad);
-const audio = createAudio();
-const hud = createHud(document.getElementById('hud'), STAGE, {
-  onMute: audio.setMuted,
-  alreadyDone: state.done,
-  onRestart: () => { restarting = true; storage.clear(); location.reload(); },
-});
+function start() {
+  const view = createView(document.getElementById('scene'), STAGE);
+  const stick = createJoystick(document.getElementById('pad'));
+  const audio = createAudio(settings);
+  const hud = createHud(document.getElementById('hud'), STAGE, {
+    settings,
+    alreadyDone: state.done,
+    onSettings: () => storage.set(SETTINGS, JSON.stringify(settings)),
+    onRestart: () => { restarting = true; storage.remove(SAVE); location.reload(); },
+    onFinish: (seconds) => {
+      const best = Math.min(seconds, Number(storage.get(BEST)) || Infinity);
+      storage.set(BEST, String(best));
+      return best;
+    },
+  });
+  const buzz = (pattern) => { if (settings.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(pattern); };
 
-for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, audio.unlock);
-window.addEventListener('resize', view.resize);
-window.addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-setInterval(save, 2000);
+  // 산 것을 알려 주고 그쪽을 잠깐 비춘다
+  function celebrate(id) {
+    const item = STAGE.shop.find((i) => i.id === id);
+    hud.banner(`${item.name} 오픈!`);
+    const path = STAGE.belts[id];
+    const where = STAGE.stations[{ season: 'season', packer: 'packer', wood: 'tree' }[id]];
+    if (where) view.spotlight(where.x, where.z);
+    else if (path) view.spotlight(...path[1]);
+    buzz(60);
+  }
 
-function tick(dt, input) {
-  for (const event of new Set(step(state, STAGE, input, dt))) audio.play(event);
-  hud.sync(state, view.sync(state, dt));
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, audio.unlock);
+  window.addEventListener('resize', view.resize);
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  setInterval(save, 2000);
+
+  function tick(dt, input) {
+    for (const event of new Set(step(state, STAGE, input, dt))) {
+      const [name, id] = event.split(':');
+      audio.play(name);
+      if (name === 'buy') celebrate(id);
+      if (name === 'done') buzz([80, 60, 120]);
+    }
+    hud.sync(state, view.sync(state, dt));
+  }
+
+  // 확인용: 화면이 가려져 그리기가 멈춘 상태에서도 시간을 진행시킨다
+  window.game3 = {
+    get state() { return state; },
+    advance(seconds, input = { dx: 0, dz: 0 }) {
+      for (let i = 0; i < seconds * 10; i++) tick(0.1, input);
+    },
+  };
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    requestAnimationFrame(frame); // 먼저 예약해 두면 한 번 오류가 나도 멈추지 않는다
+    tick(dt, stick.read());
+  }
+  requestAnimationFrame(frame);
 }
 
-// 확인용: 화면이 가려져 그리기가 멈춘 상태에서도 시간을 진행시킨다
-window.game3 = {
-  get state() { return state; },
-  advance(seconds, input = { dx: 0, dz: 0 }) {
-    for (let i = 0; i < seconds * 10; i++) tick(0.1, input);
-  },
-};
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  requestAnimationFrame(frame); // 먼저 예약해 두면 한 번 오류가 나도 멈추지 않는다
-  tick(dt, stick.read());
+try {
+  start();
+} catch (error) {
+  console.error(error);
+  document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;top:40%;left:16px;right:16px;text-align:center">이 기기에서는 3D 화면을 열 수 없어요. 브라우저를 최신 버전으로 바꿔 주세요.</p>');
 }
-requestAnimationFrame(frame);
