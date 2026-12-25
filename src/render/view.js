@@ -4,6 +4,7 @@ import * as S from './signs.js';
 import { part, solid } from './shapes.js';
 import { createScenery, pine } from './scenery.js';
 import { createEffects } from './effects.js';
+import { STYLES, readStyle } from '../data/styles.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
 import { COUNTERS, groupOf } from '../game/stations.js';
@@ -89,7 +90,9 @@ function createPool(stage, place) {
   };
 }
 
-export function createView(canvas, stage) {
+export function createView(canvas, stage, style = {}) {
+  const chosen = readStyle(style);
+  const colors = Object.fromEntries(Object.entries(STYLES).map(([key, info]) => [key, info.colors[chosen[key]]]));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
@@ -120,7 +123,9 @@ export function createView(canvas, stage) {
   scene.add(sun, sun.target);
 
   const add = (object, x = 0, z = 0, y = 0) => { object.position.set(x, y, z); scene.add(object); return object; };
-  createScenery(scene);
+  // 낚시터가 있는 쪽 (좌우를 바꾸면 +1)
+  const water = Math.sign(stage.stations.fishing.x);
+  createScenery(scene, water, colors);
   const effects = createEffects(scene);
 
   const at = stage.stations;
@@ -180,11 +185,12 @@ export function createView(canvas, stage) {
     ['oven', 'out', at.oven.x - 0.4, at.oven.z + 1.3, 0],
     ['packer', 'in', at.packer.x - 0.75, at.packer.z, 0.74],
     ['packer', 'out', at.packer.x + 0.75, at.packer.z, 0.74],
-  ].map(([id, side, x, z, y]) => ({ id, side, x, z, y, draw: stackAt(x, z, y, onTable), label: null, text: '' }));
+  ].map(([id, side, x, z, y]) => [id, side, water < 0 ? x : 2 * at[id].x - x, z, y])
+    .map(([id, side, x, z, y]) => ({ id, side, x, z, y, draw: stackAt(x, z, y, onTable), label: null, text: '' }));
 
   const onCounter = (i) => [((i % 5) - 2) * 0.5, Math.floor(i / 10) * 0.17, ((Math.floor(i / 5) % 2) - 0.5) * 0.4];
   const counters = COUNTERS.map(({ id, want }) => ({ id, want, draw: stackAt(at[id].x, at[id].z, 0.74, onCounter), label: null, text: '' }));
-  const woodPile = stackAt(at.oven.x + 0.5, at.oven.z + 1.3, 0, columns(3, 0.3, 0.17));
+  const woodPile = stackAt(at.oven.x - water * 0.5, at.oven.z + 1.3, 0, columns(3, 0.3, 0.17));
   const cashPile = stackAt(at.cash.x, at.cash.z, 0, tower, 90);
 
   // 값이 바뀔 때만 표를 바꿔 단다
@@ -195,7 +201,7 @@ export function createView(canvas, stage) {
     holder.label = key ? add(make(), x, z, y) : null;
   }
 
-  const player = add(M.person(0xe8504a, 0x3fa7c9, 0xffffff), stage.start.x, stage.start.z);
+  const player = add(M.person(colors.coat, 0x3fa7c9, 0xffffff), stage.start.x, stage.start.z);
   const playerLoad = createLoad(player);
   const harpoon = add(M.harpoon());
   harpoon.visible = false;
@@ -226,7 +232,7 @@ export function createView(canvas, stage) {
     const places = { grill: 0, box: 0 };
     for (const data of state.customers) {
       const i = places[data.want]++;
-      const side = data.want === 'box' ? 1 : -1;
+      const side = (data.want === 'box' ? 1 : -1) * Math.sign(at.boxCounter.x - at.counter.x);
       const counter = at[data.want === 'box' ? 'boxCounter' : 'counter'];
       const x = counter.x + side * i * 0.7;
       const z = counter.z + 1.25 + i * 0.55;
@@ -293,21 +299,23 @@ export function createView(canvas, stage) {
     for (const id of [...tiles.keys()]) if (!open.some((item) => item.id === id)) dropTile(id);
     for (const item of open) {
       const left = remaining(state, item);
-      if (tiles.get(item.id)?.left === left) continue;
+      const old = tiles.get(item.id);
+      if (old?.left === left && old.x === item.zone.x) continue;
       if (tiles.has(item.id)) dropTile(item.id);
-      tiles.set(item.id, { left, mesh: add(S.shopMark(item.name, `$${left}`, item.zone.r * 1.9), item.zone.x, item.zone.z, 0.04) });
+      tiles.set(item.id, { left, x: item.zone.x, mesh: add(S.shopMark(item.name, `$${left}`, item.zone.r * 1.9), item.zone.x, item.zone.z, 0.04) });
     }
   }
 
-  const COATS = { fisher: 0x34b3a0, porter: 0xf2a03d, lumber: 0x7ea84a, clerk: 0x9d6fd1 };
+  const COATS = { fisher: 0x34b3a0, porter: 0xf2a03d, lumber: 0x7ea84a, clerk: 0x9d6fd1, clerk2: 0x5a86d8 };
   const workers = new Map();
   function syncWorkers(state, dt, time) {
     for (const worker of state.workers) {
-      let view = workers.get(worker.role);
+      let view = workers.get(worker.hire);
+      if (view && view.role !== worker.role) { scene.remove(view.model); view = null; }
       if (!view) {
         const model = add(M.person(COATS[worker.role], 0xfff1d6), worker.x, worker.z);
         model.scale.setScalar(0.88);
-        workers.set(worker.role, view = { model, load: createLoad(model) });
+        workers.set(worker.hire, view = { model, load: createLoad(model), role: worker.role });
       }
       const moving = view.model.position.x !== worker.x || view.model.position.z !== worker.z;
       view.model.position.set(worker.x, 0, worker.z);
@@ -366,10 +374,10 @@ export function createView(canvas, stage) {
     const fishing = state.stations.fishing.timer / stage.times.catch;
     harpoon.visible = fishing > 0;
     if (harpoon.visible) {
-      facing = -Math.PI / 2;
+      facing = water * Math.PI / 2;
       const reach = Math.sin(fishing * Math.PI);
-      harpoon.position.set(p.x - 0.7 - reach * 1.6, 0.9 - reach * 0.7, p.z);
-      harpoon.rotation.z = Math.PI / 2 + reach * 0.5;
+      harpoon.position.set(p.x + water * (0.7 + reach * 1.6), 0.9 - reach * 0.7, p.z);
+      harpoon.rotation.z = -water * (Math.PI / 2 + reach * 0.5);
     }
     // 방향은 부드럽게 돈다
     const turn = Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y));
@@ -422,8 +430,8 @@ export function createView(canvas, stage) {
       effects.smoke(at.oven.x, 1.6, at.oven.z);
     }
     // 살 수 있는 칸은 숨 쉬듯 커졌다 작아진다
-    for (const [id, tile] of tiles) {
-      const item = stage.shop.find((i) => i.id === id);
+    for (const item of available(state, stage)) {
+      const tile = tiles.get(item.id);
       tile.mesh.scale.setScalar(1 + (state.money >= remaining(state, item) ? 0.09 : 0.02) * Math.sin(time * 4));
     }
     effects.update(dt, focus);

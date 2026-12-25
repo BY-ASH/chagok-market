@@ -1,15 +1,23 @@
 import { random } from './state.js';
-import { COUNTERS, has, inZone, repeat } from './stations.js';
+import { COUNTERS, has, inZone, repeat, skillActive } from './stations.js';
 
 const EPS = 1e-9;
 const LOOKS = 5;
 const VIP_RATE = 0.08;
 
+// 판매가, 강화, 화덕, 손님 부르기를 모두 반영한 값
+function valueOf(state, stage, item, customer) {
+  const rate = stage.prices_modes[state.price].value * (1 + state.levels.value * 0.06)
+    * (state.fork === 'charcoal' ? 1.15 : 1) * (skillActive(state, 'call') ? stage.skills.call.factor : 1);
+  return Math.round(stage.prices[item] * rate) * (customer.vip ? 2 : 1);
+}
+
 export function newOrder(state, stage, want) {
   const tiers = stage?.orders ?? [{ until: 5, min: 2, max: 5 }, { until: 11, min: 5, max: 12 }, { until: 99, min: 15, max: 40 }];
   const { min, max } = tiers.find((tier) => state.owned.length < tier.until);
   want ??= has(state, 'packer') && random(state) < 0.4 ? 'box' : 'grill';
-  const qty = min + Math.floor(random(state) * (max - min + 1));
+  const scale = stage?.prices_modes[state.price].qty ?? 1;
+  const qty = Math.max(1, Math.round((min + Math.floor(random(state) * (max - min + 1))) * scale));
   return { id: state.nextId++, want, qty, vip: random(state) < VIP_RATE, look: Math.floor(random(state) * LOOKS) };
 }
 
@@ -19,7 +27,8 @@ function arrive(state, stage, dt) {
     && state.customers.filter((customer) => customer.want === c.want).length < stage.limits.queue).map((c) => c.want);
   if (!open.length) { state.arrive = 0; return; }
   state.arrive += dt;
-  if (state.arrive < stage.times.arrive - EPS) return;
+  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1);
+  if (state.arrive < stage.times.arrive * pace - EPS) return;
   state.arrive = 0;
   const order = newOrder(state, stage);
   if (!open.includes(order.want)) order.want = open[0];
@@ -38,11 +47,22 @@ function finish(state, stage, customer, events) {
   const bonus = Math.round(customer.paid * rate);
   state.cash += bonus;
   state.customers.splice(state.customers.indexOf(customer), 1);
+  if (customer.rush) state.stats.rush += 1;
   events.push(`served:${customer.want}:${customer.paid}:${bonus}:${state.combo}:${fast ? 'fast' : ''}`);
   if (customer.finale && !state.customers.some((c) => c.finale)) {
     state.done = true;
     events.push('done');
   }
+}
+
+// 다 깬 뒤에는 가끔 아주 큰 주문이 온다
+function rush(state, stage, dt, events) {
+  if (!state.done || state.customers.some((c) => c.rush)) { state.rushTimer = 0; return; }
+  state.rushTimer += dt;
+  if (state.rushTimer < stage.rush.every - EPS) return;
+  state.rushTimer = 0;
+  state.customers.unshift({ id: state.nextId++, want: 'grill', qty: stage.rush.qty, vip: true, look: 1, wait: 0, rush: true });
+  events.push('rush');
 }
 
 const clerkAt = (state, zone) => state.workers.some((w) => (w.role === 'clerk' || w.role === 'clerk2') && inZone(w, zone));
@@ -58,7 +78,7 @@ function serve(state, stage, dt, events, { id, want, needs }) {
     const customer = front(state, want);
     if (!customer || !counter.in.length) return false;
     const item = counter.in.shift();
-    const value = stage.prices[item] * (customer.vip ? 2 : 1);
+    const value = valueOf(state, stage, item, customer);
     customer.ordered ??= customer.qty;
     customer.paid = (customer.paid ?? 0) + value;
     state.cash += value;
@@ -85,6 +105,7 @@ function collect(state, stage, dt, events) {
 export function updateSales(state, stage, dt, events) {
   state.comboLeft = Math.max(0, state.comboLeft - dt);
   arrive(state, stage, dt);
+  rush(state, stage, dt, events);
   for (const counter of COUNTERS) serve(state, stage, dt, events, counter);
   collect(state, stage, dt, events);
 }

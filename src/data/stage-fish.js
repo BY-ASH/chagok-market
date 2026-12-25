@@ -27,35 +27,29 @@ const theme = {
   },
 };
 
-// [id, 이름, 가격, x, z]
+// [id, 이름, 가격, 설명, 먼저 사야 하는 것]. 목록 순서는 추천 순서
 const shopList = [
-  ['carry1', '큰 지게 20', 40, -2.4, 1.2],
-  ['fisher', '낚시꾼', 60, -5, -5],
-  ['season', '양념대', 100, 3.4, -9],
-  ['porter', '운반원', 150, -2.4, -1.6],
-  ['shoes', '빠른 신발', 180, 0.6, 1],
-  ['belt1', '컨베이어1', 200, 1.4, -6.4],
-  ['wood', '큰 화덕', 250, -5, 1.4],
-  ['speed', '날쌘 기계', 300, -0.8, -6.4],
-  ['carry2', '큰 지게 35', 400, -2.4, 1.2],
-  ['lumber', '나무꾼', 500, -6.4, 4.6],
-  ['packer', '포장대', 650, 4, 2],
-  ['clerk', '점원', 800, 1.8, 1.4],
-  ['crew', '인부 훈련', 1000, -2.4, -4],
-  ['belt2', '컨베이어2', 1150, 1.4, -4],
-  ['spear', '쌍작살', 1400, -2.8, -6.6],
-  ['carry3', '큰 지게 50', 1750, -2.4, 1.2],
-  ['belt3', '컨베이어3', 2000, 1.4, -1.6],
-  ['clerk2', '도시락 점원', 1200, -0.6, 1.4],
-  ['belt4', '컨베이어4', 1600, 1.7, 1.2],
-  ['sign', '황금 간판', 4500, -0.6, -3],
+  ['carry1', '큰 지게 20', 40, '한 번에 20개를 들어요'],
+  ['fisher', '낚시꾼', 60, '대신 낚아 손질대에 놓아요'],
+  ['season', '양념대', 100, '양념 생선은 값이 비싸요'],
+  ['porter', '운반원', 150, '시설과 판매대를 오가요'],
+  ['shoes', '빠른 신발', 180, '걸음이 빨라져요'],
+  ['belt1', '컨베이어1', 200, '손질대 → 양념대', ['season']],
+  ['wood', '큰 화덕', 250, '장작을 넣으면 2배로 구워요'],
+  ['speed', '날쌘 기계', 300, '모든 기계가 1.5배'],
+  ['carry2', '큰 지게 35', 400, '한 번에 35개를 들어요', ['carry1']],
+  ['lumber', '나무꾼', 500, '장작을 대신 날라요', ['wood']],
+  ['packer', '포장대', 650, '도시락과 도시락 판매대가 열려요'],
+  ['clerk', '점원', 800, '구이를 대신 팔고 돈을 걷어요'],
+  ['crew', '인부 훈련', 1000, '일꾼이 빨라지고 더 많이 들어요', [], ['fisher', 'porter', 'lumber', 'clerk', 'clerk2']],
+  ['belt2', '컨베이어2', 1150, '양념대 → 화덕', ['season']],
+  ['spear', '쌍작살', 1400, '5마리씩 낚고 스킬 대기가 짧아져요'],
+  ['carry3', '큰 지게 50', 1750, '한 번에 50개를 들어요', ['carry2']],
+  ['belt3', '컨베이어3', 2000, '화덕 → 포장대', ['packer']],
+  ['clerk2', '도시락 점원', 1200, '도시락을 대신 팔아요', ['packer']],
+  ['belt4', '컨베이어4', 1600, '포장대 → 도시락 판매대', ['packer']],
+  ['sign', '황금 간판', 4500, '14개를 사면 열려요. 단체 주문을 내면 완성!'],
 ];
-
-// 처음 두 개가 함께 보이고, 그 뒤로는 두 칸 앞의 것을 사야 열린다. 간판은 전부 산 뒤
-const requiresOf = (i) => {
-  if (shopList[i][0] === 'sign') return shopList.slice(0, i).map(([id]) => id);
-  return i < 2 ? [] : [shopList[i - 2][0]];
-};
 
 export const STAGE = {
   id: 'fish',
@@ -64,7 +58,7 @@ export const STAGE = {
   start: { x: -0.4, z: -1 },
   speed: 5,
   fastSpeed: 7,
-  skill: { name: '작살 연사', icon: '🔱', duration: 8, cooldown: 40, short: 25, factor: 3 },
+  skill: { duration: 8, cooldown: 40, short: 25 },
   // 덤: 빨리 주기(맨 앞에서 기다린 초 ≤ base + 개수*each), 연속 판매
   bonus: { fast: 0.2, base: 8, each: 0.15, comboGap: 8, comboStep: 0.05, comboMax: 5 },
   finale: { grill: 60, box: 40 },
@@ -93,5 +87,30 @@ export const STAGE = {
     belt3: [[6.6, -4.4], [7.3, -4.4], [7.3, 3.6], [6.6, 3.6]],
     belt4: [[6.6, 3.6], [7.3, 3.6], [7.3, 6.7], [2.6, 6.7]],
   },
-  shop: shopList.map(([id, name, price, x, z], i) => ({ id, name, price, zone: zone(x, z), requires: requiresOf(i) })),
+  shop: shopList.map(([id, name, price, about, requires = [], any = []]) => ({ id, name, price, about, requires, any, atLeast: id === 'sign' ? 14 : 0 })),
+  // 찜한 물건의 돈을 내는 칸
+  pads: [zone(-2.8, 0.8), zone(-0.4, 0.9), zone(2, 0.8)],
+  // 반복 강화: 값은 단계마다 오른다
+  levels: {
+    move: { name: '걸음 빠르기', about: '+5%', costs: [150, 300, 600, 1000, 1500] },
+    value: { name: '음식 값', about: '+6%', costs: [300, 600, 1200, 2000, 3000] },
+    carry: { name: '짐 주머니', about: '+2개', costs: [100, 200, 400, 700, 1100] },
+  },
+  forks: {
+    at: 6, cost: 500,
+    charcoal: { name: '참숯 화덕', about: '모든 음식 값 +15%' },
+    turbo: { name: '센불 화덕', about: '굽기가 2배 빠름' },
+  },
+  hire: [300, 600, 1200, 2400],
+  prices_modes: {
+    low: { name: '싸게', about: '손님이 자주, 많이 주문 · 값 -15%', value: 0.85, arrive: 0.6, qty: 1.3 },
+    normal: { name: '보통', about: '기본', value: 1, arrive: 1, qty: 1 },
+    high: { name: '비싸게', about: '손님이 드물게 · 값 +25%', value: 1.25, arrive: 2, qty: 0.8 },
+  },
+  skills: {
+    volley: { name: '작살 연사', icon: '🔱', about: '낚시터에서 8초간 낚시 3배', factor: 3 },
+    dash: { name: '와다다 달리기', icon: '💨', about: '8초간 1.6배 빨라짐', factor: 1.6 },
+    call: { name: '손님 부르기', icon: '📣', about: '8초간 손님이 몰리고 값 1.5배', factor: 1.5 },
+  },
+  rush: { every: 45, qty: 50 },
 };

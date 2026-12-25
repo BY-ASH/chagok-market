@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGE, newGame, many, order, spot } from './helpers.js';
+import { STAGE, newGame, many, order } from './helpers.js';
 import { nextHint, tip } from '../src/game/hint.js';
 
 const { fishing, cutter, season, oven, packer, tree, counter, cash, trash } = STAGE.stations;
@@ -23,7 +23,7 @@ test('구이·손질 생선·도시락이 있으면 받기', () => {
   assert.equal(hint((s) => { s.stations.cutter.out = ['cut']; }), cutter.out);
   assert.equal(hint((s) => { s.owned = ['packer']; s.stations.packer.out = ['box']; }), packer.out);
 });
-test('살 돈이 있으면 구매 칸', () => assert.equal(hint((s) => { s.money = 1000; }), spot('carry1')));
+test('살 돈이 있으면 구매 칸', () => assert.equal(hint((s) => { s.money = 1000; }), STAGE.pads[0]));
 test('돈이 쌓였으면 돈', () => assert.equal(hint((s) => { s.cash = 500; }), cash.zone));
 test('양념대·포장대·장작 안내', () => {
   assert.equal(hint((s) => { s.owned = ['season']; s.player.carry = ['cut']; }), season.in);

@@ -2,13 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAGE, step, newGame } from './helpers.js';
 import { nextHint } from '../src/game/hint.js';
+import { buyable } from '../src/game/shop.js';
 
 // 안내 화살표를 따라다니는 로봇. hesitate: 목표가 바뀔 때마다 멈칫하는 초,
 // slack: 그 밖에 딴짓하며 서 있는 시간의 비율 (사람 흉내)
-function play(seed, { hesitate = 0, slack = 0 } = {}) {
+function play(seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
   const s = newGame(); s.rng = seed;
   let seconds = 0; let wait = 0; let last = null; let idle = 0;
+  let dice = seed * 7919;
+  const roll = (n) => { dice = (dice * 16807) % 2147483647; return dice % n; };
   while (!s.done && seconds < 40 * 60) {
+    // 섞기: 빈 칸을 살 수 있는 것 중 아무거나로 채우고, 간판이 열려도 마저 산다
+    if (shuffle) {
+      s.pins.forEach((id, slot) => {
+        const rest = buyable(s, STAGE).filter((i) => !s.pins.includes(i.id) && i.id !== 'sign');
+        if ((!id || id === 'sign') && rest.length) s.pins[slot] = rest[roll(rest.length)].id;
+      });
+    }
     const target = nextHint(s, STAGE);
     if (target !== last) { last = target; wait = hesitate; }
     const dx = target.x - s.player.x;
@@ -36,5 +46,13 @@ for (const seed of [1, 7, 99]) {
     const { s, minutes } = play(seed, { hesitate: 1.2, slack: 0.25 });
     t.diagnostic(`${minutes.toFixed(1)}분`);
     assert.ok(s.done && minutes <= 15, `${minutes.toFixed(1)}분, 구매 ${s.owned.length}`);
+  });
+}
+
+for (const seed of [2, 3, 5, 11, 13]) {
+  test(`아무 순서로 사도 머뭇거리며 15분 안 (seed ${seed})`, (t) => {
+    const { s, minutes } = play(seed, { hesitate: 1.2, slack: 0.25, shuffle: true });
+    t.diagnostic(`${minutes.toFixed(1)}분, 구매 ${s.owned.length}/${STAGE.shop.length}, ${s.owned.slice(0, 5)}`);
+    assert.ok(s.done && minutes <= 15, `${minutes.toFixed(1)}분, 산 것 ${s.owned}, 들고 있음 ${s.player.carry}`);
   });
 }

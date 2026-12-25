@@ -70,8 +70,8 @@ function snow(c, size) {
   }
 }
 
-function floor(scene, map, w, d, x, z, y) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, roughness: 0.95 }));
+function floor(scene, map, w, d, x, z, y, tint = 0xffffff) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map, color: tint, roughness: 0.95 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
@@ -131,9 +131,9 @@ function drift() {
   return g;
 }
 
-function post() {
+function post(color = 0xa7744c) {
   const g = new THREE.Group();
-  block(g, 0xa7744c, [0.34, 0.86, 0.34], [0, 0.43, 0], 0.09);
+  block(g, color, [0.34, 0.86, 0.34], [0, 0.43, 0], 0.09);
   part(g, 'bead', 0xffffff, [0.42, 0.22, 0.42], [0, 0.88, 0]);
   block(g, 0x8a5c39, [0.56, 0.1, 0.12], [0, 0.55, 0], 0.03);
   return g;
@@ -154,14 +154,14 @@ function cabin() {
   return g;
 }
 
-function signboard(title) {
+function signboard(title, color = 0x8a5a35) {
   const g = new THREE.Group();
   for (const x of [-1.7, 1.7]) g.add(solid((() => { const p = new THREE.Group(); block(p, 0x7c5433, [0.22, 1.9, 0.22], [x, 0.95, 0], 0.07); return p; })()));
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 160;
   const c = canvas.getContext('2d');
-  c.fillStyle = '#8a5a35';
+  c.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
   c.fillRect(0, 0, 512, 160);
   c.strokeStyle = '#ffd76a';
   c.lineWidth = 12;
@@ -173,7 +173,7 @@ function signboard(title) {
   c.fillText(title, 256, 86, 440);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.14), [0, 0, 0, 0, 1, 0].map((front) => (front ? new THREE.MeshStandardMaterial({ map }) : mat(0x8a5a35))));
+  const board = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.14), [0, 0, 0, 0, 1, 0].map((front) => (front ? new THREE.MeshStandardMaterial({ map }) : mat(color))));
   board.position.set(0, 1.75, 0);
   board.rotation.x = -0.45; // 위에서 봐도 읽히게 눕힌다
   board.castShadow = true;
@@ -182,15 +182,15 @@ function signboard(title) {
 }
 
 // 마당: 가로 ±8, 세로 -12.5 ~ 11.5. 걸어 다니는 곳 밖에만 꾸민다
-export function createScenery(scene) {
+export function createScenery(scene, water = -1, style = {}) {
   floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03);
-  floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01);
+  floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01, style.floor);
 
   const deco = new THREE.Group();
-  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(), x, -12.6);
+  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6);
   for (let z = -12.05; z <= 11.5; z += 0.55) {
-    at(deco, post(), 8.05, z);
-    if (z < -10.8 || z > -5.2) at(deco, post(), -8.05, z);
+    at(deco, post(style.fence), -water * 8.05, z);
+    if (z < -10.8 || z > -5.2) at(deco, post(style.fence), water * 8.05, z);
   }
   [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
     .forEach(([x, z], i) => at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i));
@@ -206,7 +206,7 @@ export function createScenery(scene) {
   still.castShadow = still.receiveShadow = true;
   scene.add(still);
 
-  const sign = signboard('차곡상회');
+  const sign = signboard('차곡상회', style.sign);
   sign.position.set(0, 0, -12.9);
   scene.add(sign);
 

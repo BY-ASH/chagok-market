@@ -10,18 +10,22 @@ export function readProgress(text) {
     for (const { id } of STAGES) {
       const record = data?.[id];
       if (record && Number.isFinite(record.best) && record.best >= 0 && [1, 2, 3].includes(record.stars)) {
-        progress[id] = { best: record.best, stars: record.stars };
+        progress[id] = { best: record.best, stars: record.stars, ...(record.crown === true && { crown: true }) };
       }
     }
   } catch { /* 처음부터 */ }
   return progress;
 }
 
-export function finishStage(progress, id, seconds) {
+// crown: 물건을 모두 사고 깼다
+export function finishStage(progress, id, seconds, crown = false) {
   const before = progress[id];
   return {
     ...progress,
-    [id]: { best: Math.min(seconds, before?.best ?? Infinity), stars: Math.max(starsFor(seconds), before?.stars ?? 1) },
+    [id]: {
+      best: Math.min(seconds, before?.best ?? Infinity), stars: Math.max(starsFor(seconds), before?.stars ?? 1),
+      ...((crown || before?.crown) && { crown: true }),
+    },
   };
 }
 

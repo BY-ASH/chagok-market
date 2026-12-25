@@ -21,6 +21,7 @@
     </div>
     <div id="goal"><i id="goalBar"></i><span id="goalText"></span></div>
     <button id="gear" type="button" aria-label="설정">⚙</button>
+    <button id="bookButton" type="button"><i>📒</i><b>장부</b></button>
     <button id="skill" type="button"><i></i><b></b><span></span></button>
     <div id="banner" hidden></div>
     <div id="tip" hidden></div>
@@ -33,15 +34,45 @@
         <button id="vibrate" type="button"></button>
         <button id="full" type="button">전체 화면</button>
         <p>홈 화면에 추가하면 주소창 없이 할 수 있어요.<br>브라우저 메뉴(⋮ 또는 공유) → 홈 화면에 추가</p>
-        <button id="map" type="button">스테이지 목록</button>
+        <button id="map" type="button">처음 화면</button>
         <button id="restart" type="button" class="danger">처음부터</button>
         <button id="close" type="button">닫기</button>
       </div>
     </div>
-    <div id="stages" class="cover title">
+    <div id="book" class="cover" hidden>
+      <div class="sheet">
+        <header><b>📒 가게 장부</b><span id="bookMoney"></span><button id="bookClose" type="button">닫기</button></header>
+        <nav id="tabs"></nav>
+        <div id="bookBody"></div>
+      </div>
+    </div>
+    <div id="home" class="cover title">
       <h1 class="logo"><span>차곡</span><span>상회</span></h1>
       <p class="sub">차곡차곡 쌓아 키우는 우리 가게</p>
+      <div class="parade">🐟 📦 💰 📦 🐟</div>
+      <div class="menu">
+        <button id="play" type="button" class="big">▶ 시작하기</button>
+        <button id="pick" type="button">🗺 스테이지 고르기</button>
+        <button id="how" type="button">❓ 노는 법</button>
+        <button id="homeSettings" type="button">⚙ 설정</button>
+      </div>
+    </div>
+    <div id="stages" class="cover title" hidden>
+      <h2>스테이지</h2>
       <ol id="stageList"></ol>
+      <button id="back" type="button">← 처음 화면</button>
+    </div>
+    <div id="howto" class="cover" hidden>
+      <div class="card">
+        <h2>노는 법</h2>
+        <p>👆 화면을 끌면 걸어요. 칸에 서면 알아서 일해요.</p>
+        <p>🐟 낚고 → 손질 → 굽기 → 판매대. 두 가지를 한 번에 들 수 있어요.</p>
+        <p>📒 장부에서 사고 싶은 것을 <b>찜</b>하면 마당에 칸이 생겨요.</p>
+        <p>🔱 오른쪽 아래 버튼은 스킬이에요.</p>
+        <p>⚡ 빨리, 연속으로 팔면 덤을 받아요.</p>
+        <p>🏆 황금 간판을 사고 단체 주문을 내면 완성!</p>
+        <button id="howClose" type="button">알겠어요</button>
+      </div>
     </div>
     <div id="done" class="cover" hidden>
       <div class="card">
@@ -49,8 +80,8 @@
         <div id="stars"></div>
         <p id="result"></p>
         <p id="next"></p>
-        <button id="doneMap" type="button">스테이지 목록</button>
-        <button id="keep" type="button">계속 구경하기</button>
+        <button id="doneMap" type="button">처음 화면</button>
+        <button id="keep" type="button">자유 모드로 계속</button>
         <button id="again" type="button">처음부터</button>
       </div>
     </div>

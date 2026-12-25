@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGE, newGame, withOwned, at, many, order, run, step, spot } from './helpers.js';
+import { STAGE, newGame, withOwned, at, many, order, run, step, goBuy } from './helpers.js';
 import { nextHint } from '../src/game/hint.js';
 import { serialize, deserialize } from '../src/game/save.js';
 
@@ -87,7 +87,7 @@ test('낚시터 밖에서는 스킬이 낭비되지 않고, 쌍작살을 사면 
 test('간판을 사면 단체 주문이 오고, 둘 다 내야 완성', () => {
   const s = quiet(newGame());
   s.owned = STAGE.shop.filter((i) => i.id !== 'sign').map((i) => i.id);
-  s.customers = [order('grill', 40)]; s.money = 100000; at(s, spot('sign'));
+  s.customers = [order('grill', 40)]; s.money = 100000; goBuy(s, 'sign');
   const events = run(s, 3);
   assert.ok(events.includes('buy:sign') && events.includes('finale') && !events.includes('done'));
   assert.equal(s.done, false);

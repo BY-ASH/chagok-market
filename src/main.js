@@ -3,6 +3,9 @@ import { createState } from './game/state.js';
 import { step } from './game/step.js';
 import { loadSave, writeSave, clearSave, loadProgress, PROGRESS } from './game/storage.js';
 import { finishStage } from './game/progress.js';
+import { act } from './game/actions.js';
+import { mirrorStage } from './data/mirror.js';
+import { readStyle } from './data/styles.js';
 import { createView } from './render/view.js';
 import { createJoystick } from './ui/joystick.js';
 import { createHud } from './ui/hud.js';
@@ -16,7 +19,13 @@ const storage = {
 };
 const SETTINGS = 'game3.settings';
 const CURRENT = 'game3.stage';
-const STAGE = (stageById(storage.get(CURRENT)) ?? STAGES[0]).data ?? STAGES[0].data;
+const LOOK = 'game3.look';
+const SKIP = 'game3.skipHome';
+let look = {};
+try { look = JSON.parse(storage.get(LOOK)) ?? {}; } catch { /* 기본 모습 */ }
+look = { ...readStyle(look), mirror: look.mirror === true };
+const base = (stageById(storage.get(CURRENT)) ?? STAGES[0]).data ?? STAGES[0].data;
+const STAGE = look.mirror ? mirrorStage(base) : base;
 let progress = loadProgress(storage);
 
 const settings = { sound: true, music: true, vibrate: true };
@@ -30,7 +39,10 @@ let restarting = false;
 const save = () => { if (!restarting) writeSave(storage, state, STAGE); };
 
 function start() {
-  const view = createView(document.getElementById('scene'), STAGE);
+  const view = createView(document.getElementById('scene'), STAGE, look);
+  // 꾸미기를 바꾸고 다시 열었으면 처음 화면은 건너뛴다
+  let skipHome = false;
+  try { skipHome = sessionStorage.getItem(SKIP) === '1'; sessionStorage.removeItem(SKIP); } catch { /* 처음 화면 */ }
   const stick = createJoystick(document.getElementById('pad'));
   const audio = createAudio(settings);
   const hud = createHud(document.getElementById('hud'), STAGE, {
@@ -38,9 +50,19 @@ function start() {
     alreadyDone: state.done,
     onSettings: () => storage.set(SETTINGS, JSON.stringify(settings)),
     progress: () => progress,
+    state: () => state,
+    act: (action) => { act(state, STAGE, action); save(); },
+    look: () => look,
+    onLook: (change) => {
+      save();
+      storage.set(LOOK, JSON.stringify({ ...look, ...change }));
+      try { sessionStorage.setItem(SKIP, '1'); } catch { /* 처음 화면이 다시 보일 뿐 */ }
+      location.reload();
+    },
+    skipHome,
     onRestart: () => { restarting = true; clearSave(storage, STAGE); location.reload(); },
     onFinish: (seconds) => {
-      progress = finishStage(progress, STAGE.id, seconds);
+      progress = finishStage(progress, STAGE.id, seconds, state.owned.length === STAGE.shop.length);
       storage.set(PROGRESS, JSON.stringify(progress));
       return progress[STAGE.id];
     },
@@ -80,6 +102,7 @@ function start() {
       if (name === 'buy') celebrate(id);
       if (name === 'finale') { hud.banner('단체 손님이 왔어요!'); view.spotlight(STAGE.stations.counter.x, STAGE.stations.counter.z); }
       if (name === 'skill') buzz(30);
+      if (name === 'rush') hud.banner('큰 주문이 들어왔어요!');
       if (name === 'done') buzz([80, 60, 120]);
     }
     hud.sync(state, view.sync(state, dt, events));

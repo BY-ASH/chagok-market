@@ -9,7 +9,8 @@ export const withOwned = (...ids) => { const s = newGame(); s.owned.push(...ids)
 export const at = (state, zone) => { state.player.x = zone.x; state.player.z = zone.z; };
 export const many = (item, n) => Array(n).fill(item);
 export const order = (want, qty, vip = false) => ({ id: 1, want, qty, vip, look: 0 });
-export const spot = (id) => STAGE.shop.find((i) => i.id === id).zone;
+// 첫 칸에 찜하고 그 위에 선다
+export const goBuy = (state, id) => { state.pins = [id, null, null]; state.player.x = STAGE.pads[0].x; state.player.z = STAGE.pads[0].z; };
 export function run(state, seconds, input = { dx: 0, dz: 0 }) {
   const events = [];
   for (let i = 0; i < Math.round(seconds * 10); i++) events.push(...step(state, STAGE, input, 0.1));

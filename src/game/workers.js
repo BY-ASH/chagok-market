@@ -144,10 +144,11 @@ function belts(state, stage, dt) {
 }
 
 export function updateWorkers(state, stage, dt) {
+  // hire는 누구를 뽑았는지, role은 지금 맡은 일 (장부에서 바꿀 수 있다)
   for (const role of ROLES) {
-    if (has(state, role) && !state.workers.some((w) => w.role === role)) {
-      const { x, z } = stage.shop.find((item) => item.id === role).zone;
-      state.workers.push({ role, x, z, dir: 0, carry: [], timer: 0, stuck: 0, job: 'load', loading: null });
+    if (has(state, role) && !state.workers.some((w) => w.hire === role)) {
+      const { x, z } = stage.start;
+      state.workers.push({ hire: role, role, x, z, dir: 0, carry: [], timer: 0, stuck: 0, job: 'load', loading: null });
     }
   }
   for (const worker of state.workers) act(state, stage, worker, dt);

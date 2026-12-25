@@ -38,7 +38,7 @@ test('말이 안 되는 값이 든 저장은 null', () => {
     with_((d) => { d.customers = [{ want: 'box', qty: 1 }]; }), with_((d) => { d.customers = [{ want: 'grill', qty: 1.5 }]; }),
     with_((d) => { d.customers = Array(7).fill({ id: 1, want: 'grill', qty: 1, vip: false, look: 0 }); }),
     with_((d) => { d.stations.cutter.in = ['wood']; }), with_((d) => { d.stations.oven.out = ['fish']; }),
-    with_((d) => { d.stations.counter.in = Array(121).fill('grill'); }), with_((d) => { d.carry = Array(51).fill('fish'); }),
+    with_((d) => { d.stations.counter.in = Array(121).fill('grill'); }), with_((d) => { d.carry = Array(61).fill('fish'); }),
   ];
   for (const text of bad) assert.equal(deserialize(text, STAGE), null, text);
 });

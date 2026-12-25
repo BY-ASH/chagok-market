@@ -3,10 +3,11 @@ import { tip } from '../game/hint.js';
 import { STAGES } from '../data/stages.js';
 import { isUnlocked } from '../game/progress.js';
 import { skillReady } from '../game/skill.js';
+import { createBook } from './book.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 
-export function createHud(root, stage, { settings, progress, onSettings, onRestart, onFinish, onStage, alreadyDone }) {
+export function createHud(root, stage, { settings, progress, onSettings, onRestart, onFinish, onStage, alreadyDone, state: current, act, look, onLook, skipHome }) {
   const $ = (id) => root.querySelector(id);
   const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
   const done = $('#done');
@@ -23,6 +24,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
   paint();
 
   $('#gear').addEventListener('click', () => { menu.hidden = false; });
+  const book = createBook(root, stage, { state: current, act, look, onLook });
   $('#close').addEventListener('click', () => { menu.hidden = true; });
   $('#full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -45,7 +47,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       card.type = 'button';
       card.className = 'stage';
       card.disabled = !open;
-      const note = !entry.data ? '준비 중' : !open ? '🔒 앞 스테이지를 깨면 열려요' : record ? `${'★'.repeat(record.stars)}${'☆'.repeat(3 - record.stars)}  ${clock(record.best)}` : '▶ 시작하기';
+      const note = !entry.data ? '준비 중' : !open ? '🔒 앞 스테이지를 깨면 열려요' : record ? `${record.crown ? '👑 ' : ''}${'★'.repeat(record.stars)}${'☆'.repeat(3 - record.stars)}  ${clock(record.best)}` : '▶ 시작하기';
       for (const [tag, value] of [['i', entry.icon], ['b', `${entry.number}. ${entry.name}`], ['small', note]]) {
         const piece = document.createElement(tag);
         piece.textContent = value;
@@ -56,24 +58,40 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       row.append(card);
       return row;
     }));
-    menu.hidden = done.hidden = true;
+    home.hidden = true;
     map.hidden = false;
   }
-  $('#map').addEventListener('click', showStages);
-  $('#doneMap').addEventListener('click', () => { dismissed = true; showStages(); });
-  showStages();
+
+  // 처음 화면
+  const home = $('#home');
+  const howto = $('#howto');
+  function showHome() {
+    menu.hidden = done.hidden = map.hidden = true;
+    book.close();
+    set($('#play'), current().stats.seconds > 1 ? '▶ 이어하기' : '▶ 시작하기');
+    home.hidden = false;
+  }
+  $('#play').addEventListener('click', () => { home.hidden = true; });
+  $('#pick').addEventListener('click', showStages);
+  $('#back').addEventListener('click', showHome);
+  $('#how').addEventListener('click', () => { howto.hidden = false; });
+  $('#howClose').addEventListener('click', () => { howto.hidden = true; });
+  $('#homeSettings').addEventListener('click', () => { menu.hidden = false; });
+  $('#map').addEventListener('click', showHome);
+  $('#doneMap').addEventListener('click', () => { dismissed = true; showHome(); });
+  if (skipHome) home.hidden = true;
+  else showHome();
 
   const skill = $('#skill');
   let pressed = false;
   skill.addEventListener('click', () => { pressed = true; });
   window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); pressed = true; } });
-  skill.querySelector('i').textContent = stage.skill.icon;
-  skill.querySelector('b').textContent = stage.skill.name;
 
   return {
     // 누른 것은 한 번만 전한다
     takeSkill() { const was = pressed; pressed = false; return was; },
-    get choosing() { return !map.hidden; },
+    // 화면이 열려 있는 동안에는 시간이 흐르지 않는다
+    get choosing() { return book.open || [home, map, howto, menu].some((screen) => !screen.hidden); },
     banner(text) {
       set(banner, text);
       banner.hidden = false;
@@ -85,7 +103,8 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       set($('#money'), `$${state.money}`);
       set($('#progress'), `가게 ${state.owned.length}/${stage.shop.length}`);
       const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
-      $('#goal').hidden = !goal;
+      $('#goal').hidden = state.done;
+      if (!goal) { set($('#goalText'), '📒 장부에서 살 것을 찜해요'); $('#goalBar').style.width = '0'; }
       if (goal) {
         const left = remaining(state, goal);
         set($('#goalText'), `다음: ${goal.name} $${left}`);
@@ -93,6 +112,9 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       }
       const { active, cooldown } = state.skill;
       const ready = skillReady(state, stage);
+      const chosen = stage.skills[state.skillId];
+      set(skill.querySelector('i'), chosen.icon);
+      set(skill.querySelector('b'), chosen.name);
       skill.disabled = !ready;
       skill.classList.toggle('ready', ready);
       skill.classList.toggle('on', active > 0);

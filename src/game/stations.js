@@ -13,15 +13,17 @@ export const COUNTERS = [
   { id: 'counter', want: 'grill', accepts: ['grill', 'seagrill'] },
   { id: 'boxCounter', want: 'box', accepts: ['box', 'seabox'], needs: 'packer' },
 ];
+export const counterOpen = (state, want) => COUNTERS.some((c) => c.want === want && (!c.needs || state.owned.includes(c.needs)));
 export const counterFor = (item) => COUNTERS.find((c) => c.accepts.includes(item));
 const FISH_PER_WOOD = 10;
 
+export const skillActive = (state, id) => state.skillId === id && state.skill.active > 0;
 export const has = (state, id) => state.owned.includes(id);
 const bigFire = (state) => has(state, 'wood') && state.wood > 0;
 
 export const carryLimit = (state, stage) => {
   const tiers = stage?.limits.carry ?? [10, 20, 35, 50];
-  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length];
+  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length] + state.levels.carry * 2;
 };
 
 export const catchCount = (state) => (has(state, 'spear') ? 5 : 1);
@@ -30,6 +32,7 @@ export function machineTime(state, stage, { id, time }) {
   let seconds = stage.times[time];
   if (has(state, 'speed')) seconds /= 1.5;
   if (id === 'oven' && bigFire(state)) seconds /= 2;
+  if (id === 'oven' && state.fork === 'turbo') seconds /= 2;
   return seconds;
 }
 
@@ -145,7 +148,7 @@ export function updateStations(state, stage, dt, events) {
   } else {
     player.timer = stage.times.transfer;
   }
-  const boost = state.skill.active > 0 ? stage.skill.factor : 1;
+  const boost = skillActive(state, 'volley') ? stage.skills.volley.factor : 1;
   gather(state, stage, dt, events, { station: 'fishing', item: 'fish', time: 'catch', count: catchCount(state) * boost });
   if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 2 });
   runMachines(state, stage, dt);
