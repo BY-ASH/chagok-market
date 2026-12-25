@@ -1,4 +1,4 @@
-const zone = (x, z, r = 1) => ({ x, z, r });
+import { zone, machine } from './spot.js';
 
 const theme = {
   title: '차곡상회',
@@ -20,8 +20,8 @@ const theme = {
     bill: { shape: 'bill', body: 0x3fbf55, belly: 0xe3ffd9 },
   },
   pads: {
-    gather: '낚시', cutIn: '손질', cutOut: '받기', seasonIn: '양념', oven: '굽기', packIn: '포장',
-    take: '받기', sell: '판매', sellBox: '도시락', cash: '돈', trash: '버림', chop: '벌목', fuel: '장작',
+    gather: '낚시', cutIn: '손질', seasonIn: '양념', oven: '굽기', packIn: '포장',
+    sell: '판매', sellBox: '도시락', cash: '돈', trash: '버림', chop: '벌목',
   },
   tips: {
     start: '화면을 끌어 낚시터로 가요',
@@ -29,8 +29,8 @@ const theme = {
     cut: '화덕 [굽기]에 넣어요',
     cooked: '판매대로 가져가요',
     cash: '쌓인 돈을 밟아서 주워요',
-    takeCooked: '다 구워졌어요! [받기]',
-    takeCut: '손질 생선을 [받기]',
+    takeCooked: '다 구워졌어요! [굽기] 칸에서 받아요',
+    takeCut: '[손질] 칸에서 생선을 받아요',
   },
 };
 
@@ -62,7 +62,7 @@ export const STAGE = {
   id: 'fish',
   theme,
   bounds: { minX: -7, maxX: 7, minZ: -11, maxZ: 7 },
-  start: { x: -0.4, z: -1 },
+  start: { x: -0.4, z: -1, r: 0.5 },
   speed: 5,
   fastSpeed: 7,
   skill: { duration: 8, cooldown: 40, short: 25 },
@@ -77,10 +77,10 @@ export const STAGE = {
   orders: [{ until: 5, min: 2, max: 5 }, { until: 11, min: 5, max: 12 }, { until: 99, min: 15, max: 40 }],
   stations: {
     fishing: { x: -8.4, z: -8, zone: zone(-5.6, -8, 1.2) },
-    cutter: { x: -1, z: -11.2, in: zone(-2.4, -9), out: zone(0.4, -9) },
-    season: { x: 5.2, z: -11.2, in: zone(3.4, -9), out: zone(5.8, -9) },
-    oven: { x: 6.2, z: -4.4, in: zone(4, -6), out: zone(4, -3), wood: zone(4, -0.4) },
-    packer: { x: 6.2, z: 3.6, in: zone(4, 2), out: zone(4, 4.8) },
+    cutter: machine(-1, -11.2, zone(-1, -9.3, 1.2)),
+    season: machine(5.2, -11.2, zone(4.6, -9.3, 1.2)),
+    oven: machine(6.2, -4.4, zone(4.2, -4.4, 1.2), ['wood']),
+    packer: machine(6.2, 3.6, zone(4.2, 3.4, 1.2)),
     tree: { x: -6.8, z: 1.4, zone: zone(-5, 1.4) },
     counter: { x: -3.9, z: 6, zone: zone(-3.9, 4.2, 1.2) },
     boxCounter: { x: 1.3, z: 6, zone: zone(1.3, 4.2, 1.2) },

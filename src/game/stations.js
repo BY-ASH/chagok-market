@@ -92,35 +92,36 @@ function runMachines(state, stage, dt) {
   }
 }
 
-// 플레이어가 서 있는 칸에서 할 일: { event, work() } 또는 null
+// 플레이어가 서 있는 칸에서 할 일: 하나 옮기고 'put' 또는 'take'를 돌려주는 함수. 없으면 null
 function playerTask(state, stage) {
   const { player, stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
   const limit = carryLimit(state, stage);
-  const put = (work) => ({ event: 'put', work });
+  const taken = (pile) => take(player.carry, pile, limit) && 'take';
 
-  if (has(state, 'wood') && inZone(player, places.oven.wood)) {
-    return put(() => {
-      const i = player.carry.lastIndexOf('wood');
-      if (i < 0 || state.wood >= max) return false;
-      player.carry.splice(i, 1);
-      state.wood += 1;
-      return true;
-    });
-  }
+  // 시설: 넣을 것을 들고 있으면 넣고, 없으면 나온 것을 받는다
   for (const { id, needs, makes } of MACHINES) {
-    if (needs && !has(state, needs)) continue;
-    if (inZone(player, places[id].in)) return put(() => give(player.carry, stations[id].in, Object.keys(makes), max));
-    if (inZone(player, places[id].out)) return { event: 'take', work: () => take(player.carry, stations[id].out, limit) };
+    if ((needs && !has(state, needs)) || !inZone(player, places[id].zone)) continue;
+    return () => {
+      if (id === 'oven' && has(state, 'wood') && state.wood < max) {
+        const i = player.carry.lastIndexOf('wood');
+        if (i >= 0) { player.carry.splice(i, 1); state.wood += 1; return 'put'; }
+      }
+      return give(player.carry, stations[id].in, Object.keys(makes), max) ? 'put' : taken(stations[id].out);
+    };
   }
   for (const { id, accepts, needs } of COUNTERS) {
-    if (needs && !has(state, needs)) continue;
-    if (inZone(player, places[id].zone)) return put(() => give(player.carry, stations[id].in, accepts, max));
-    // 식당의 배식대는 집는 칸이 따로 있다
-    if (places[id].out && inZone(player, places[id].out)) return { event: 'take', work: () => take(player.carry, stations[id].in, limit) };
+    if ((needs && !has(state, needs)) || !inZone(player, places[id].zone)) continue;
+    // 식당의 배식대는 집을 수도 있다. 칸에 들어올 때 들고 있었으면 놓기만, 아니면 집기만 한다
+    if (player.visit !== id) {
+      player.visit = id;
+      player.dropping = !places[id].out || player.carry.some((item) => accepts.includes(item));
+    }
+    return () => (player.dropping ? give(player.carry, stations[id].in, accepts, max) && 'put' : taken(stations[id].in));
   }
-  if (inZone(player, places.trash.zone)) return put(() => player.carry.pop() !== undefined);
+  player.visit = null;
+  if (inZone(player, places.trash.zone)) return () => player.carry.pop() !== undefined && 'put';
   return null;
 }
 
@@ -143,9 +144,9 @@ export function updateStations(state, stage, dt, events) {
   const task = playerTask(state, stage);
   if (task) {
     player.timer = repeat(player.timer, dt, stage.times.transfer, () => {
-      if (!task.work()) return false;
-      events.push(task.event);
-      return true;
+      const done = task();
+      if (done) events.push(done);
+      return Boolean(done);
     });
   } else {
     player.timer = stage.times.transfer;

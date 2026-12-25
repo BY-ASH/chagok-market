@@ -6,6 +6,7 @@ import { finishStage } from './game/progress.js';
 import { act } from './game/actions.js';
 import { mirrorStage } from './data/mirror.js';
 import { readStyle } from './data/styles.js';
+import { readSkin } from './data/skins.js';
 import { createView } from './render/view.js';
 import { createJoystick } from './ui/joystick.js';
 import { createHud } from './ui/hud.js';
@@ -23,7 +24,7 @@ const LOOK = 'game3.look';
 const SKIP = 'game3.skipHome';
 let look = {};
 try { look = JSON.parse(storage.get(LOOK)) ?? {}; } catch { /* 기본 모습 */ }
-look = { ...readStyle(look), mirror: look.mirror === true };
+look = { ...readStyle(look), skin: readSkin(look.skin).id, mirror: look.mirror === true };
 const base = (stageById(storage.get(CURRENT)) ?? STAGES[0]).data ?? STAGES[0].data;
 const STAGE = look.mirror ? mirrorStage(base) : base;
 let progress = loadProgress(storage);
@@ -56,7 +57,10 @@ function start() {
     onLook: (change) => {
       save();
       storage.set(LOOK, JSON.stringify({ ...look, ...change }));
-      try { sessionStorage.setItem(SKIP, '1'); } catch { /* 처음 화면이 다시 보일 뿐 */ }
+      // 처음 화면에서 바꿨으면 처음 화면으로 돌아온다
+      if (document.getElementById('home').hidden) {
+        try { sessionStorage.setItem(SKIP, '1'); } catch { /* 처음 화면이 다시 보일 뿐 */ }
+      }
       location.reload();
     },
     skipHome,

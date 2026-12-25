@@ -77,8 +77,142 @@ export const item = (type) => {
   return mesh;
 };
 
-// 머리가 큰 아기자기한 캐릭터. 팔다리는 어깨·골반에서 움직인다
-export function person(coat, trim, hat = null) {
+const SKIN = 0xffd9bd;
+const WHITE = 0xfff8ee;
+const flat = (mesh) => { mesh.rotation.x = Math.PI / 2; return mesh; };
+
+// 머리카락: 앞머리와 옆머리. tails는 양갈래, bob은 단발
+function drawHair(g, color, style) {
+  part(g, 'ball', color, [0.69, 0.56, 0.6], [0, 0.07, -0.08]);
+  for (const [x, y, w] of [[-0.17, 0.2, 0.26], [0.02, 0.23, 0.3], [0.19, 0.19, 0.22]]) part(g, 'ball', color, [w, 0.14, 0.16], [x, y, 0.22]);
+  if (style === 'short') for (const x of [-0.29, 0.29]) part(g, 'ball', color, [0.13, 0.26, 0.24], [x, 0.04, 0.05]);
+  if (style === 'bob') {
+    part(g, 'ball', color, [0.66, 0.42, 0.34], [0, -0.1, -0.2]);
+    for (const x of [-0.29, 0.29]) part(g, 'ball', color, [0.16, 0.42, 0.28], [x, -0.07, 0.04]);
+  }
+  if (style === 'tails') for (const x of [-0.39, 0.39]) {
+    part(g, 'ball', color, [0.2, 0.34, 0.2], [x, -0.14, -0.04]);
+    part(g, 'ball', 0xff6b81, [0.11, 0.11, 0.11], [x * 0.92, 0.03, -0.04]);
+  }
+}
+
+// 모자와 후드
+const HATS = {
+  hood(g, look) {
+    part(g, 'ball', look.coat, [0.8, 0.76, 0.66], [0, 0.04, -0.12]);
+    part(g, 'torus', WHITE, [0.63, 0.62, 1.5], [0, -0.01, 0.17]);
+    if (look.pom !== undefined) part(g, 'ball', look.pom, [0.25, 0.25, 0.25], [0, 0.45, -0.1]);
+    else for (const x of [-0.25, 0.25]) part(g, 'ball', look.coat, [0.19, 0.21, 0.13], [x, 0.36, -0.1]);
+  },
+  chef(g, look) {
+    part(g, 'tube', WHITE, [0.46, 0.17, 0.46], [0, 0.37, -0.03]);
+    part(g, 'tube', look.trim, [0.47, 0.05, 0.47], [0, 0.32, -0.03]);
+    for (const [x, z] of [[-0.15, 0], [0.15, 0], [0, 0.12], [0, -0.16]]) part(g, 'ball', 0xffffff, [0.33, 0.3, 0.33], [x, 0.54, z - 0.03]);
+  },
+  captain(g, look) {
+    part(g, 'tube', 0xffffff, [0.62, 0.17, 0.6], [0, 0.37, -0.03]);
+    part(g, 'tube', look.coat, [0.57, 0.08, 0.55], [0, 0.28, -0.03]);
+    block(g, 0x1f2d4a, [0.42, 0.04, 0.22], [0, 0.26, 0.29], 0.02);
+    part(g, 'ball', 0xf2c14e, [0.11, 0.11, 0.06], [0, 0.34, 0.28]);
+  },
+  bear(g, look) {
+    HATS.hood(g, { coat: look.coat });
+    for (const x of [-0.25, 0.25]) part(g, 'ball', look.trim, [0.11, 0.13, 0.08], [x, 0.36, -0.03]);
+  },
+  bunny(g, look) {
+    HATS.hood(g, { coat: look.coat, pom: look.coat });
+    for (const x of [-0.17, 0.17]) {
+      const tilt = -x * 0.9;
+      part(g, 'capsule', look.coat, [0.17, 0.27, 0.12], [x * 1.25, 0.6, -0.08]).rotation.z = tilt;
+      part(g, 'capsule', look.trim, [0.08, 0.2, 0.05], [x * 1.25, 0.6, -0.02]).rotation.z = tilt;
+    }
+  },
+  straw(g, look) {
+    part(g, 'tube', 0xe8c46a, [1.02, 0.05, 1.02], [0, 0.26, -0.03]);
+    part(g, 'ball', 0xf0d07a, [0.56, 0.4, 0.56], [0, 0.31, -0.03]);
+    part(g, 'tube', look.trim, [0.57, 0.08, 0.57], [0, 0.3, -0.03]);
+  },
+  goggles(g, look) {
+    part(g, 'ball', 0x8a6a42, [0.74, 0.4, 0.66], [0, 0.23, -0.07]);
+    part(g, 'tube', 0x4a3524, [0.73, 0.07, 0.66], [0, 0.22, -0.05]);
+    for (const x of [-0.14, 0.14]) {
+      flat(part(g, 'tube', look.trim, [0.2, 0.08, 0.2], [x, 0.24, 0.29]));
+      flat(part(g, 'tube', 0xa8e4ff, [0.13, 0.09, 0.13], [x, 0.24, 0.3]));
+    }
+  },
+  tophat(g, look) {
+    part(g, 'tube', 0x26222e, [0.7, 0.05, 0.7], [0, 0.34, -0.03]);
+    part(g, 'tube', 0x26222e, [0.44, 0.34, 0.44], [0, 0.53, -0.03]);
+    part(g, 'tube', look.trim, [0.45, 0.08, 0.45], [0, 0.41, -0.03]);
+  },
+  cap(g, look) {
+    part(g, 'ball', look.trim, [0.7, 0.38, 0.66], [0, 0.23, -0.06]);
+    block(g, look.trim, [0.4, 0.045, 0.28], [0, 0.22, 0.34], 0.02);
+    part(g, 'ball', WHITE, [0.08, 0.08, 0.08], [0, 0.43, -0.06]);
+  },
+  beanie(g, look) {
+    part(g, 'ball', look.trim, [0.72, 0.46, 0.66], [0, 0.22, -0.06]);
+    part(g, 'tube', WHITE, [0.71, 0.09, 0.65], [0, 0.22, -0.05]);
+    part(g, 'ball', WHITE, [0.18, 0.18, 0.18], [0, 0.48, -0.06]);
+  },
+  bandana(g, look) {
+    part(g, 'ball', look.trim, [0.73, 0.4, 0.66], [0, 0.21, -0.07]);
+    for (const x of [-0.07, 0.07]) part(g, 'ball', look.trim, [0.13, 0.19, 0.08], [x, 0.14, -0.41]).rotation.z = x * 6;
+  },
+  crown(g) {
+    part(g, 'tube', 0xf2c14e, [0.34, 0.12, 0.34], [0, 0.4, -0.04]);
+    for (const [x, z] of [[-0.14, 0], [0.14, 0], [0, 0.14], [0, -0.14]]) part(g, 'cone', 0xf2c14e, [0.11, 0.16, 0.11], [x, 0.52, z - 0.04]);
+    part(g, 'ball', 0xe0453a, [0.08, 0.08, 0.05], [0, 0.4, 0.14]);
+  },
+  none() {},
+};
+
+// 옷에 덧붙이는 것들
+const EXTRAS = {
+  belt(g) {
+    flat(part(g, 'torus', 0x5b3d2c, [0.63, 0.53, 0.45], [0, 0.53, 0]));
+    block(g, 0xf2c14e, [0.13, 0.1, 0.06], [0, 0.53, 0.28], 0.02);
+  },
+  buttons(g) { for (const y of [0.66, 0.76]) part(g, 'ball', 0xfff1c2, [0.065, 0.065, 0.04], [-0.07, y, 0.275]); },
+  scarf(g, look) {
+    flat(part(g, 'torus', look.trim, [0.44, 0.4, 1.3], [0, 0.85, 0]));
+    block(g, look.trim, [0.14, 0.3, 0.07], [0.14, 0.72, 0.26], 0.03);
+  },
+  apron(g, look) {
+    block(g, 0xfffdf6, [0.4, 0.38, 0.07], [0, 0.55, 0.255], 0.03);
+    block(g, look.trim, [0.42, 0.06, 0.08], [0, 0.72, 0.255], 0.02);
+    block(g, look.trim, [0.18, 0.12, 0.08], [0, 0.49, 0.27], 0.02);
+  },
+  stripes(g, look) { for (const y of [0.52, 0.66, 0.8]) flat(part(g, 'torus', look.trim, [y > 0.75 ? 0.55 : 0.63, y > 0.75 ? 0.47 : 0.53, 0.3], [0, y, 0])); },
+  belly(g, look) { part(g, 'ball', look.trim, [0.4, 0.4, 0.14], [0, 0.57, 0.23]); },
+  ribbon(g, look) {
+    for (const x of [-0.08, 0.08]) part(g, 'ball', look.trim, [0.15, 0.1, 0.07], [x, 0.82, 0.265]).rotation.z = x * 3;
+    part(g, 'ball', WHITE, [0.07, 0.07, 0.07], [0, 0.82, 0.29]);
+  },
+  bowtie(g, look) {
+    for (const x of [-0.07, 0.07]) part(g, 'cone', look.trim, [0.11, 0.13, 0.07], [x, 0.82, 0.265]).rotation.z = Math.sign(x) * Math.PI / 2;
+    block(g, WHITE, [0.2, 0.2, 0.04], [0, 0.69, 0.255], 0.02);
+  },
+  overalls(g, look) {
+    block(g, look.pants, [0.34, 0.26, 0.07], [0, 0.57, 0.255], 0.03);
+    for (const x of [-0.15, 0.15]) {
+      block(g, look.pants, [0.07, 0.24, 0.06], [x, 0.77, 0.24], 0.02);
+      part(g, 'ball', 0xf2c14e, [0.06, 0.06, 0.04], [x, 0.66, 0.29]);
+    }
+  },
+  backpack(g, look) {
+    block(g, look.trim, [0.42, 0.42, 0.23], [0, 0.62, -0.35], 0.09);
+    block(g, 0x8a5a3f, [0.3, 0.16, 0.06], [0, 0.55, -0.47], 0.03);
+    part(g, 'tube', 0xd9c08a, [0.15, 0.46, 0.15], [0, 0.87, -0.35]).rotation.z = Math.PI / 2;
+  },
+  mustache(g, look) { for (const x of [-0.06, 0.06]) part(g, 'ball', look.hair, [0.13, 0.055, 0.05], [x, 1.085, 0.335]).rotation.z = -x * 4; },
+};
+
+// 머리가 큰 아기자기한 캐릭터. look: { coat, trim, pants, hair, style, hat, pom, extra }
+// 팔다리는 어깨·골반에서 움직인다
+export function person(look) {
+  const { coat, trim = WHITE, pants = 0x5a4236, hair = 0x6b4128, style = 'short', hat = 'none', extra = [] } = look;
+  const full = { ...look, coat, trim, pants, hair };
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
@@ -92,43 +226,55 @@ export function person(coat, trim, hat = null) {
     return pivot;
   };
   const legs = [-0.15, 0.15].map((x) => joint(x, 0.36, (leg) => {
-    part(leg, 'capsule', 0x5a4236, [0.18, 0.14, 0.18], [0, -0.13, 0]);
-    block(leg, 0x7a4f37, [0.23, 0.17, 0.33], [0, -0.28, 0.05], 0.08);
-    block(leg, 0xfff4e6, [0.24, 0.06, 0.34], [0, -0.21, 0.05], 0.03);
+    part(leg, 'capsule', pants, [0.18, 0.14, 0.18], [0, -0.12, 0]);
+    block(leg, 0x7a4f37, [0.23, 0.15, 0.33], [0, -0.27, 0.05], 0.07);
+    block(leg, 0xfff4e6, [0.25, 0.05, 0.35], [0, -0.335, 0.05], 0.02); // 신발 밑창
+    block(leg, 0xfff4e6, [0.22, 0.055, 0.22], [0, -0.19, 0], 0.025); // 양말목
+    part(leg, 'ball', 0xfff4e6, [0.09, 0.04, 0.09], [0, -0.19, 0.16]);
   }));
+
   const torso = new THREE.Group();
-  part(torso, 'capsule', coat, [0.64, 0.25, 0.54], [0, 0.58, 0]);
-  part(torso, 'torus', 0xfff8ee, [0.56, 0.48, 1.1], [0, 0.37, 0]).rotation.x = Math.PI / 2;
-  part(torso, 'torus', 0x5b3d2c, [0.62, 0.52, 0.45], [0, 0.55, 0]).rotation.x = Math.PI / 2;
-  block(torso, 0xf2c14e, [0.13, 0.1, 0.06], [0, 0.55, 0.27], 0.02);
-  part(torso, 'torus', trim, [0.44, 0.4, 1.3], [0, 0.85, 0]).rotation.x = Math.PI / 2;
-  block(torso, trim, [0.14, 0.3, 0.07], [0.14, 0.73, 0.25], 0.03);
+  part(torso, 'capsule', coat, [0.62, 0.25, 0.52], [0, 0.6, 0]);
+  part(torso, 'ball', pants, [0.56, 0.24, 0.46], [0, 0.39, 0]);
+  flat(part(torso, 'torus', WHITE, [0.55, 0.47, 1.1], [0, 0.4, 0])); // 옷단
+  flat(part(torso, 'torus', WHITE, [0.37, 0.33, 0.9], [0, 0.89, 0])); // 깃
+  for (const x of [-0.19, 0.19]) block(torso, trim, [0.13, 0.04, 0.05], [x, 0.5, 0.245], 0.015); // 주머니
+  for (const name of extra) if (name !== 'mustache') EXTRAS[name](torso, full);
   body.add(solid(torso));
 
   const head = new THREE.Group();
   head.position.y = 1.18;
   const skull = new THREE.Group();
-  part(skull, 'ball', coat, [0.78, 0.74, 0.72], [0, 0, -0.04]);
-  part(skull, 'torus', 0xfff8ee, [0.57, 0.55, 1.5], [0, -0.02, 0.22]);
-  part(skull, 'ball', 0xffd9bd, [0.55, 0.52, 0.34], [0, -0.03, 0.17]);
-  for (const x of [-0.11, 0.11]) {
-    part(skull, 'ball', 0x2b2024, [0.085, 0.11, 0.05], [x, -0.01, 0.335]);
-    part(skull, 'ball', 0xffffff, [0.03, 0.035, 0.02], [x + 0.018, 0.022, 0.362]);
-    part(skull, 'ball', 0xff9d93, [0.1, 0.06, 0.04], [x * 1.65, -0.1, 0.3]);
+  part(skull, 'ball', SKIN, [0.66, 0.62, 0.6], [0, -0.01, 0.01]);
+  for (const x of [-0.33, 0.33]) part(skull, 'ball', SKIN, [0.11, 0.15, 0.1], [x, -0.03, 0.02]);
+  for (const x of [-0.125, 0.125]) {
+    part(skull, 'ball', 0x2b2024, [0.09, 0.12, 0.05], [x, -0.01, 0.295]);
+    part(skull, 'ball', 0xffffff, [0.035, 0.04, 0.02], [x + 0.018, 0.022, 0.322]);
+    part(skull, 'ball', 0xffffff, [0.016, 0.018, 0.012], [x - 0.02, -0.038, 0.322]);
+    block(skull, hair, [0.11, 0.028, 0.035], [x, 0.092, 0.296], 0.012).rotation.z = -x * 0.9; // 눈썹
+    part(skull, 'ball', 0xff9d93, [0.11, 0.065, 0.045], [x * 1.62, -0.105, 0.258]);
   }
-  part(skull, 'torus', 0xb4524a, [0.08, 0.06, 0.12], [0, -0.115, 0.333]);
-  if (hat !== null) {
-    part(skull, 'ball', hat, [0.27, 0.27, 0.27], [0, 0.42, -0.05]);
-  } else {
-    for (const x of [-0.25, 0.25]) part(skull, 'ball', coat, [0.2, 0.22, 0.14], [x, 0.33, -0.05]);
-  }
+  part(skull, 'ball', 0xf2bd9c, [0.075, 0.06, 0.06], [0, -0.07, 0.31]);
+  part(skull, 'smile', 0xb4524a, [0.11, 0.09, 0.12], [0, -0.135, 0.29]);
+  // 모자가 머리를 덮어도 앞머리는 보인다
+  drawHair(skull, hair, style);
+  HATS[hat](skull, full);
   head.add(solid(skull));
+  if (extra.includes('mustache')) {
+    const face = new THREE.Group();
+    EXTRAS.mustache(face, full);
+    const mesh = solid(face);
+    mesh.position.y = -1.18;
+    head.add(mesh);
+  }
   body.add(head);
 
   const arms = [-0.38, 0.38].map((x) => joint(x, 0.8, (arm) => {
-    part(arm, 'capsule', coat, [0.19, 0.17, 0.19], [0, -0.16, 0]);
-    part(arm, 'torus', 0xfff8ee, [0.19, 0.19, 0.5], [0, -0.3, 0]).rotation.x = Math.PI / 2;
-    part(arm, 'ball', 0x8a5a3f, [0.18, 0.18, 0.18], [0, -0.38, 0]);
+    part(arm, 'ball', coat, [0.22, 0.22, 0.22], [0, -0.03, 0]);
+    part(arm, 'capsule', coat, [0.18, 0.16, 0.18], [0, -0.16, 0]);
+    flat(part(arm, 'torus', WHITE, [0.19, 0.19, 0.5], [0, -0.28, 0]));
+    part(arm, 'ball', SKIN, [0.16, 0.16, 0.16], [0, -0.37, 0]);
+    part(arm, 'ball', SKIN, [0.07, 0.07, 0.07], [-Math.sign(x) * 0.075, -0.35, 0.04]); // 엄지
   }));
   g.userData = { body, head, legs, arms, phase: Math.random() * 6, walk: 0 };
   return g;

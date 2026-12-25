@@ -1,7 +1,7 @@
 // 2단계: 고기 식당. 위쪽은 주방, 아래쪽은 식탁이 있는 홀
 import { STAGE as fish } from './stage-fish.js';
 
-const zone = (x, z, r = 1) => ({ x, z, r });
+import { zone, machine } from './spot.js';
 
 const theme = {
   title: '차곡식당',
@@ -23,8 +23,8 @@ const theme = {
     bill: { shape: 'bill', body: 0x3fbf55, belly: 0xe3ffd9 },
   },
   pads: {
-    gather: '창고', cutIn: '손질', cutOut: '받기', seasonIn: '숙성', oven: '굽기', packIn: '상차림',
-    take: '받기', sell: '내놓기', sellBox: '내놓기', pick: '집기', cash: '돈', trash: '버림', chop: '숯가마', fuel: '숯 넣기',
+    gather: '창고', cutIn: '손질', seasonIn: '숙성', oven: '굽기', packIn: '상차림',
+    sell: '배식대', sellBox: '한상 배식', cash: '돈', trash: '버림', chop: '숯가마',
   },
   tips: {
     start: '화면을 끌어 고기 창고로 가요',
@@ -32,8 +32,8 @@ const theme = {
     cut: '숯불 [굽기]에 올려요',
     cooked: '손님 식탁으로 가져가요',
     cash: '쌓인 돈을 밟아서 주워요',
-    takeCooked: '다 구워졌어요! [받기]',
-    takeCut: '손질 고기를 [받기]',
+    takeCooked: '다 구워졌어요! [굽기] 칸에서 받아요',
+    takeCut: '[손질] 칸에서 고기를 받아요',
   },
 };
 
@@ -64,29 +64,30 @@ const shopList = [
   ['sign', '황금 간판', 4800, '17개를 사면 열려요. 산악회를 대접하면 완성!'],
 ];
 
-const counter = (x) => ({ x, z: -1.3, zone: zone(x, -3, 1), out: zone(x, 0.4, 1) });
+// 배식대: 칸 하나에서 놓고 집는다
+const counter = (x) => machine(x, -1.3, zone(x, 0.2, 1.1));
 
 export const STAGE = {
   ...fish,
   id: 'meat',
   theme,
-  start: { x: -0.4, z: -4 },
+  start: { x: -0.4, z: -4, r: 0.5 },
   defaultSkill: 'dash',
   finale: { grill: 60, box: 40 },
-  prices: { grill: 7, seagrill: 12, box: 15, seabox: 26 },
+  prices: { grill: 9, seagrill: 16, box: 20, seabox: 34 },
   times: { ...fish.times, eat: 3, clean: 1 },
   orders: [{ until: 5, min: 2, max: 5 }, { until: 11, min: 5, max: 10 }, { until: 99, min: 12, max: 30 }],
   stations: {
     fishing: { x: -8.4, z: -8, zone: zone(-5.6, -8, 1.2) },
-    cutter: { x: -1, z: -11.2, in: zone(-2.4, -9), out: zone(0.4, -9) },
-    season: { x: 5.2, z: -11.2, in: zone(3.4, -9), out: zone(5.8, -9) },
-    oven: { x: 6.2, z: -5, in: zone(4.2, -6.4), out: zone(4.2, -4), wood: zone(6.3, -2) },
-    packer: { x: -0.4, z: -6.6, in: zone(-2, -5.6), out: zone(1.2, -5.6) },
+    cutter: machine(-1, -11.2, zone(-1, -9.3, 1.2)),
+    season: machine(5.2, -11.2, zone(4.6, -9.3, 1.2)),
+    oven: machine(6.2, -5, zone(4.2, -4.8, 1.2), ['wood']),
+    packer: machine(-0.4, -6.6, zone(-2, -5.5, 1.2)),
     tree: { x: -7.4, z: -4.7, zone: zone(-5.7, -4.7) },
     counter: counter(-3.6),
     boxCounter: counter(1.2),
     cash: { x: 6.3, z: 2.4, zone: zone(6.1, 1.2) },
-    trash: { x: -6.6, z: -2.6, zone: zone(-5.7, -2.5) },
+    trash: { x: -6.6, z: -2.6, zone: zone(-5.9, -2.4) },
   },
   // 홀의 식탁. 처음 3개, 나머지는 산다
   tables: [zone(-4.6, 3.2, 1.1), zone(0, 3.2, 1.1), zone(4.6, 3.2, 1.1), zone(-4.6, 6, 1.1), zone(0, 6, 1.1), zone(4.6, 6, 1.1)],
@@ -109,11 +110,11 @@ export const STAGE = {
     volley: { name: '손 빠르게', icon: '🔪', about: '창고에서 8초간 3배로 꺼내요', factor: 3 },
   },
   jobs: [
-    { role: 'fisher', name: '고기' },
-    { role: 'porter', name: '나르기' },
-    { role: 'lumber', name: '숯', needs: 'wood' },
-    { role: 'clerk', name: '서빙' },
-    { role: 'clerk2', name: '치우기' },
+    { role: 'fisher', name: '고기', icon: '🍖', does: '창고에서 고기를 꺼내 손질대에 넣어요' },
+    { role: 'porter', name: '나르기', icon: '📦', does: '나온 것을 다음 시설과 배식대로 옮겨요' },
+    { role: 'lumber', name: '숯', icon: '🔥', does: '숯가마에서 숯을 가져다 화덕에 넣어요', needs: 'wood' },
+    { role: 'clerk', name: '서빙', icon: '🍽', does: '배식대 음식을 식탁으로 나르고 돈을 걷어요' },
+    { role: 'clerk2', name: '치우기', icon: '🧽', does: '손님이 떠난 식탁을 치워요' },
   ],
   rush: { every: 45, qty: 40 },
 };

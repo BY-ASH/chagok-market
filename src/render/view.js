@@ -5,6 +5,7 @@ import { part, solid } from './shapes.js';
 import { createScenery, pine } from './scenery.js';
 import { createEffects } from './effects.js';
 import { STYLES, readStyle } from '../data/styles.js';
+import { readSkin } from '../data/skins.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
 import { COUNTERS, groupOf } from '../game/stations.js';
@@ -144,17 +145,15 @@ export function createView(canvas, stage, style = {}) {
   add(M.counterTable(), at.counter.x, at.counter.z);
   add(M.trashBin(), at.trash.x, at.trash.z);
   mark(at.fishing.zone, 'fish', words.gather);
-  mark(at.cutter.in, 'fish', words.cutIn); mark(at.cutter.out, 'cut', words.cutOut);
-  mark(at.oven.in, 'cut', words.oven); mark(at.oven.out, 'grill', words.take);
+  mark(at.cutter.zone, 'fish', words.cutIn);
+  mark(at.oven.zone, 'cut', words.oven);
   mark(at.counter.zone, 'grill', words.sell);
-  if (hall) mark(at.counter.out, 'grill', words.pick);
   mark(at.cash.zone, 'money', words.cash);
   mark(at.trash.zone, 'trash', words.trash);
-  locked('season', add(M.seasonTable(), at.season.x, at.season.z), mark(at.season.in, 'cut', words.seasonIn), mark(at.season.out, 'sea', words.take));
-  locked('packer', add(M.packerTable(), at.packer.x, at.packer.z), mark(at.packer.in, 'grill', words.packIn), mark(at.packer.out, 'box', words.take));
+  locked('season', add(M.seasonTable(), at.season.x, at.season.z), mark(at.season.zone, 'cut', words.seasonIn));
+  locked('packer', add(M.packerTable(), at.packer.x, at.packer.z), mark(at.packer.zone, 'grill', words.packIn));
   locked('packer', add(M.counterTable(0x4f9be0), at.boxCounter.x, at.boxCounter.z), mark(at.boxCounter.zone, 'box', words.sellBox));
-  if (hall) locked('packer', mark(at.boxCounter.out, 'box', words.pick));
-  locked('wood', add(hall ? M.kiln() : pine(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', words.chop), mark(at.oven.wood, 'wood', words.fuel));
+  locked('wood', add(hall ? M.kiln() : pine(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', words.chop));
   for (const [id, path] of Object.entries(stage.belts)) locked(id, add(M.belt(path)));
   const curves = Object.fromEntries(Object.entries(stage.belts).map(([id, path]) => {
     const curve = new THREE.CurvePath();
@@ -222,13 +221,21 @@ export function createView(canvas, stage, style = {}) {
     });
   }
 
-  const player = add(M.person(colors.coat, 0x3fa7c9, 0xffffff), stage.start.x, stage.start.z);
+  const player = add(M.person(readSkin(style.skin).look), stage.start.x, stage.start.z);
   const playerLoad = createLoad(player);
   const harpoon = add(M.harpoon());
   harpoon.visible = false;
   const arrow = add(M.arrow());
 
-  const LOOKS = [[0x4f9be0, 0xffd35a], [0x6fbf7a, 0xff8a6b], [0xa983d9, 0x7fe0d0], [0xf29ac0, 0x6bb8ff], [0x8f9cad, 0xf2874a]];
+  // 손님 다섯 가지 모습
+  const LOOKS = [
+    { coat: 0x4f9be0, trim: 0xffd35a, pants: 0x3b4a63, hair: 0x3a2a20, style: 'short', hat: 'beanie', extra: ['buttons'] },
+    { coat: 0x6fbf7a, trim: 0xff8a6b, hair: 0xa85a2a, style: 'tails', extra: ['scarf'] },
+    { coat: 0xa983d9, trim: 0x7fe0d0, hair: 0x26201e, style: 'bob', extra: ['ribbon'] },
+    { coat: 0xf29ac0, trim: 0x6bb8ff, hair: 0xd9a34a, style: 'bob', hat: 'hood', extra: ['buttons'] },
+    { coat: 0x8f9cad, trim: 0xf2874a, pants: 0x4a4038, hair: 0x6b6460, style: 'short', hat: 'cap', extra: ['belt', 'mustache'] },
+  ];
+  const VIP = { coat: 0xf2b632, trim: 0xc0392b, pants: 0x4a2f55, hair: 0x6b4128, style: 'bob', hat: 'crown', extra: ['scarf', 'buttons'] };
   const customers = new Map();
   const leaving = [];
   function syncCustomers(state, dt) {
@@ -260,9 +267,8 @@ export function createView(canvas, stage, style = {}) {
       const z = seat ? seat.z - 0.95 : counter.z + 1.25 + i * 0.55;
       let view = customers.get(data.id);
       if (!view) {
-        const [coat, hood] = data.vip ? [0xf2b632, 0xc0392b] : LOOKS[data.look];
         const door = seat ? (seat.x > 0 ? 1 : -1) : side;
-        view = { model: add(M.person(coat, hood, data.look % 2 ? 0xffffff : null), x + door * 3, z + (seat ? 0 : 2)), text: '', label: null, side: door };
+        view = { model: add(M.person(data.vip ? VIP : LOOKS[data.look % LOOKS.length]), x + door * 3, z + (seat ? 0 : 2)), text: '', label: null, side: door };
         customers.set(data.id, view);
       }
       const p = view.model.position;
@@ -333,13 +339,21 @@ export function createView(canvas, stage, style = {}) {
 
   // 직원 옷 색
   const COATS = { fisher: 0x34b3a0, porter: 0xf2a03d, lumber: 0x7ea84a, clerk: 0x9d6fd1, clerk2: 0x5a86d8 };
+  // 직원은 맡은 일에 따라 모자와 차림이 다르다
+  const OUTFITS = {
+    fisher: { trim: 0x2f6f66, hat: 'straw', extra: ['overalls'], pants: 0x2f6f66 },
+    porter: { trim: 0x3f7fc0, hat: 'cap', extra: ['backpack', 'belt'] },
+    lumber: { trim: 0xc0502f, hat: 'beanie', extra: ['belt', 'buttons'], pants: 0x5a4a32 },
+    clerk: { trim: 0xf2c14e, hat: 'bandana', hair: 0x3a2a20, style: 'bob', extra: ['apron'] },
+    clerk2: { trim: 0xff8a6b, hat: 'bandana', hair: 0xa85a2a, style: 'tails', extra: ['apron'] },
+  };
   const workers = new Map();
   function syncWorkers(state, dt, time) {
     for (const worker of state.workers) {
       let view = workers.get(worker.hire);
       if (view && view.role !== worker.role) { scene.remove(view.model); view = null; }
       if (!view) {
-        const model = add(M.person(COATS[worker.role], 0xfff1d6), worker.x, worker.z);
+        const model = add(M.person({ coat: COATS[worker.role], ...OUTFITS[worker.role] }), worker.x, worker.z);
         model.scale.setScalar(0.88);
         workers.set(worker.hire, view = { model, load: createLoad(model), role: worker.role });
       }

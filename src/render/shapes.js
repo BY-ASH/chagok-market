@@ -11,6 +11,7 @@ export const G = {
   cone: new THREE.ConeGeometry(0.5, 1, 10),
   capsule: new THREE.CapsuleGeometry(0.5, 1, 3, 8),
   torus: new THREE.TorusGeometry(0.5, 0.09, 5, 14),
+  smile: new THREE.TorusGeometry(0.5, 0.16, 5, 10, Math.PI).rotateZ(Math.PI), // 웃는 입
 };
 
 // 모서리가 둥근 상자

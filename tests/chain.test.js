@@ -7,7 +7,7 @@ const { season, oven, packer, counter, tree } = STAGE.stations;
 
 test('양념대: 손질 생선 → 양념 생선', () => {
   const s = withOwned('season'); s.player.carry = ['cut']; at(s, season.in); run(s, 1);
-  assert.deepEqual(s.stations.season.out, ['sea']);
+  assert.deepEqual(s.player.carry, ['sea'], '넣고 나온 것을 바로 받는다');
 });
 
 test('안 산 시설 칸은 아무 일 없음', () => {
@@ -32,7 +32,7 @@ test('나무터에서 장작을 해서 화덕에 넣는다', () => {
 
 test('포장대: 구이 → 도시락', () => {
   const s = withOwned('packer'); s.player.carry = ['seagrill', 'grill']; at(s, packer.in); run(s, 2);
-  assert.deepEqual(s.stations.packer.out, ['box', 'seabox']);
+  assert.deepEqual(s.player.carry, ['box', 'seabox']);
 });
 
 test('포장대를 사면 약 40%가 도시락, 가끔 VIP', () => {

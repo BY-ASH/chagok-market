@@ -2,7 +2,7 @@ export function createState(stage, seed = 1) {
   return {
     money: 0,
     cash: 0,
-    player: { x: stage.start.x, z: stage.start.z, dir: 0, carry: [], timer: 0 },
+    player: { x: stage.start.x, z: stage.start.z, dir: 0, carry: [], timer: 0, visit: null, dropping: false },
     stations: {
       fishing: { timer: 0 },
       cutter: { in: [], out: [], timer: 0 },

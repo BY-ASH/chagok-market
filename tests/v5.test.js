@@ -99,16 +99,6 @@ test('일꾼 추가 고용과 일 바꾸기', () => {
   assert.equal(act(s, STAGE, { type: 'hire' }), false, '4명까지');
 });
 
-test('주문 골라 받기: 먼저 받기와 거절', () => {
-  const s = quiet(newGame());
-  s.customers = [1, 2, 3].map((id) => ({ ...order('grill', 2), id }));
-  act(s, STAGE, { type: 'first', id: 3 });
-  assert.deepEqual(s.customers.map((c) => c.id), [3, 1, 2]);
-  s.combo = 4; s.comboLeft = 5; act(s, STAGE, { type: 'refuse', id: 1 });
-  assert.deepEqual(s.customers.map((c) => c.id), [3, 2]);
-  assert.equal(s.comboLeft, 0);
-});
-
 test('다 깬 뒤 자유 모드: 큰 주문이 계속 온다', () => {
   const s = quiet(withOwned('sign')); s.done = true; s.customers = [];
   run(s, 46);

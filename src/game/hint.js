@@ -1,4 +1,4 @@
-import { COUNTERS, canHold, carryLimit, counterFor, groupOf, has, inZone } from './stations.js';
+import { COUNTERS, MACHINES, canHold, carryLimit, counterFor, groupOf, has, inZone } from './stations.js';
 import { available, remaining } from './shop.js';
 import { guestAt } from './hall.js';
 
@@ -11,13 +11,15 @@ const boxShort = (state) => {
   return stockOf(state, 'box') + packer.out.length + packer.in.length < front.qty;
 };
 
+const nearest = (from, spots) => spots.sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))[0] ?? null;
+
 // 식당: 이 종류를 기다리는 손님의 식탁
-const tableFor = (state, stage, want) => {
-  const guest = state.customers.find((c) => c.want === want && c.eat === undefined);
-  return stage.tables && guest ? stage.tables[guest.seat] : null;
-};
-// 판매대에서 손이 가는 칸: 식당은 집는 칸
-const servingSpot = (places, id) => places[id].out ?? places[id].zone;
+const tableFor = (state, stage, want) => (stage.tables
+  ? nearest(state.player, state.customers.filter((c) => c.want === want && c.eat === undefined).map((c) => stage.tables[c.seat]))
+  : null);
+
+// 배식대는 들어올 때 놓기/집기가 정해진다. 반대로 하려면 한 번 나갔다가 온다
+const counterSpot = (state, stage, id, drop) => (stage.tables && state.player.visit === id && state.player.dropping !== drop ? stage.start : stage.stations[id].zone);
 
 // 들고 있는 것 하나를 놓을 칸. 놓을 데가 없으면 null
 function dropFor(state, stage, item) {
@@ -32,7 +34,7 @@ function dropFor(state, stage, item) {
   const table = tableFor(state, stage, groupOf(item));
   if (table) return table;
   if (groupOf(item) === 'grill' && boxShort(state) && stations.packer.in.length < max) return places.packer.in;
-  return stockOf(state, groupOf(item)) < max ? places[counterFor(item).id].zone : null;
+  return stockOf(state, groupOf(item)) < max ? counterSpot(state, stage, counterFor(item).id, true) : null;
 }
 
 // 안내 화살표가 가리킬 칸
@@ -44,22 +46,21 @@ export function nextHint(state, stage) {
 
   // 살 수 있으면 사러 간다
   const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
-  if (goal && state.money >= remaining(state, goal)) return goal.zone;
+  // 방금 산 칸은 한 번 벗어나야 돈이 다시 나간다
+  if (goal && state.money >= remaining(state, goal)) return state.pins.indexOf(goal.id) === state.payLock ? stage.start : goal.zone;
 
   // 식당: 기다리는 손님이 없으면 먼저 치운다 (손에 든 것이 있어도 치울 수 있다)
-  const dirty = state.tables.findIndex((table) => table.dirty);
-  if (dirty >= 0 && !state.workers.some((w) => w.role === 'clerk2') && !state.customers.some((c) => c.eat === undefined)) return stage.tables[dirty];
+  const dirty = nearest(player, state.tables.flatMap((table, i) => (table.dirty ? [stage.tables[i]] : [])));
+  if (dirty && !state.workers.some((w) => w.role === 'clerk2') && !state.customers.some((c) => c.eat === undefined)) return dirty;
 
   if (player.carry.length) {
     // 담는 중이면 가득 찰 때까지 머문다
     const sources = [
       ['fish', places.fishing.zone, true],
       ['wood', places.tree.zone, has(state, 'wood')],
-      [stations.cutter.out[0], places.cutter.out],
-      [stations.season.out[0], places.season.out],
-      [stations.oven.out[0], places.oven.out],
-      [stations.packer.out[0], places.packer.out],
-      ...(stage.tables ? COUNTERS.map(({ id }) => [stations[id].in[0], places[id].out]) : []),
+      // 아직 만들고 있으면 조금만 들고 떠나지 않고 기다린다
+      ...MACHINES.filter((m) => !m.needs || has(state, m.needs)).map(({ id, makes }) => [stations[id].out[0] ?? makes[stations[id].in[0]], places[id].zone]),
+      ...(stage.tables ? COUNTERS.filter(({ id }) => player.visit === id && !player.dropping).map(({ id }) => [stations[id].in[0], places[id].out]) : []),
     ];
     const here = sources.find(([item, zone, open = !!item]) => open && player.carry.includes(item) && inZone(player, zone) && canHold(player.carry, item, limit));
     if (here) return here[1];
@@ -75,7 +76,7 @@ export function nextHint(state, stage) {
   const staffed = (c) => (stage.tables ? state.workers.some((w) => w.role === 'clerk') : has(state, c.id === 'counter' ? 'clerk' : 'clerk2'));
   const waiting = COUNTERS.find((c) => !staffed(c) && stockOf(state, c.want)
     && state.customers.some((customer) => customer.want === c.want && customer.eat === undefined));
-  if (waiting) return servingSpot(places, waiting.id);
+  if (waiting) return counterSpot(state, stage, waiting.id, !stage.tables);
   if (!clerk && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
   if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
   if (stations.packer.out.length && stockOf(state, 'box') < max) return places.packer.out;
@@ -84,7 +85,7 @@ export function nextHint(state, stage) {
   if (stations.cutter.out.length && !has(state, 'belt1') && stations.oven.in.length < max) return places.cutter.out;
   if (!clerk && state.cash) return places.cash.zone;
   if (stations.cutter.in.length < max) return places.fishing.zone;
-  return servingSpot(places, 'counter');
+  return places.counter.zone;
 }
 
 // 처음 시작한 사람을 위한 짧은 안내

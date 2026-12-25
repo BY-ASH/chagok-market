@@ -32,7 +32,7 @@ test('간판을 사면 완료', () => {
 test('칸끼리 넉넉히 떨어져 있다', () => {
   const zones = [];
   for (const [name, place] of Object.entries(STAGE.stations)) {
-    for (const [key, z] of Object.entries(place)) if (typeof z === 'object') zones.push({ name: `${name}.${key}`, station: name, z });
+    for (const z of new Set(Object.values(place).filter((v) => typeof v === 'object'))) zones.push({ name: `${name}${zones.length}`, station: name, z });
   }
   const problems = [];
   for (const a of zones) for (const b of zones) {

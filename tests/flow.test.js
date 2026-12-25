@@ -20,7 +20,7 @@ test('3초면 10마리를 낚는다', () => {
 test('50마리를 2초 남짓에 옮긴다', () => {
   const s = withOwned('carry1', 'carry2', 'carry3'); s.player.carry = many('fish', 50);
   at(s, cutter.in); run(s, 2.1);
-  assert.equal(s.player.carry.length, 0);
+  assert.ok(!s.player.carry.includes('fish'));
 });
 
 test('두 종류를 동시에, 합쳐서 한도까지', () => {
@@ -31,15 +31,15 @@ test('두 종류를 동시에, 합쳐서 한도까지', () => {
 });
 
 test('세 번째 종류는 못 든다', () => {
-  const s = newGame(); s.player.carry = ['fish', 'cut']; s.stations.oven.out = ['grill'];
+  const s = newGame(); s.player.carry = ['fish', 'wood']; s.stations.oven.out = ['grill'];
   at(s, oven.out); run(s, 1);
-  assert.equal(s.player.carry.length, 2);
+  assert.deepEqual(s.player.carry, ['fish', 'wood']);
 });
 
 test('아래에 깔린 종류도 내려놓는다', () => {
   const s = newGame(); s.player.carry = ['fish', 'fish', 'cut'];
-  at(s, cutter.in); run(s, 1);
-  assert.deepEqual(s.player.carry, ['cut']);
+  at(s, cutter.in); run(s, 0.2);
+  assert.ok(!s.player.carry.includes('fish') && s.player.carry.includes('cut'));
 });
 
 test('시설 더미는 60개에서 멈춘다', () => {
@@ -50,8 +50,9 @@ test('시설 더미는 60개에서 멈춘다', () => {
 
 test('화덕 입력은 손질·양념을 합쳐 60개까지', () => {
   const s = newGame(); s.stations.oven.in = many('sea', 60); s.stations.oven.out = many('grill', 60);
-  s.player.carry = ['cut']; at(s, oven.in); run(s, 1);
+  s.player.carry = ['cut']; at(s, oven.in); run(s, 0.1);
   assert.equal(s.stations.oven.in.length, 60);
+  assert.ok(s.player.carry.includes('cut'), '자리가 없으면 못 넣는다');
 });
 
 test('판매대에 서 있어야 팔리고, 큰 주문도 금방 낸다', () => {
@@ -74,7 +75,7 @@ test('주문은 가게가 커질수록 많아진다', () => {
     const s = newGame(); s.owned = STAGE.shop.slice(0, count).map((i) => i.id);
     run(s, 30);
     assert.ok(s.customers.length >= (s.owned.includes('packer') ? 10 : 6)); // 줄마다 6명 (일꾼이 팔면 잠깐 빌 수 있다)
-    assert.ok(s.customers.every((c) => c.qty >= min && c.qty <= max), `${count}: ${s.customers.map((c) => c.qty)}`);
+    assert.ok(s.customers.every((c) => (c.ordered ?? c.qty) >= min && (c.ordered ?? c.qty) <= max), `${count}: ${s.customers.map((c) => c.ordered ?? c.qty)}`);
   }
 });
 

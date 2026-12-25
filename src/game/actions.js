@@ -3,11 +3,11 @@ import { buyable } from './shop.js';
 import { has } from './stations.js';
 
 export const JOBS = [
-  { role: 'fisher', name: '낚시' },
-  { role: 'porter', name: '나르기' },
-  { role: 'lumber', name: '장작', needs: 'wood' },
-  { role: 'clerk', name: '구이 팔기' },
-  { role: 'clerk2', name: '도시락 팔기', needs: 'packer' },
+  { role: 'fisher', name: '낚시', icon: '🎣', does: '낚시터에서 잡아 손질기에 넣어요' },
+  { role: 'porter', name: '나르기', icon: '📦', does: '나온 것을 다음 시설과 판매대로 옮겨요' },
+  { role: 'lumber', name: '장작', icon: '🌳', does: '나무터에서 장작을 해 화덕에 넣어요', needs: 'wood' },
+  { role: 'clerk', name: '구이 팔기', icon: '🐟', does: '구이 판매대에서 팔고 돈을 걷어요' },
+  { role: 'clerk2', name: '도시락 팔기', icon: '🍱', does: '도시락 판매대에서 팔고 돈을 걷어요', needs: 'packer' },
 ];
 
 function pay(state, cost) {
@@ -61,22 +61,6 @@ const actions = {
     if (!worker || !job || (job.needs && !has(state, job.needs))) return false;
     // 일을 바꾸면 들고 있던 것은 내려놓는다
     Object.assign(worker, { role, carry: [], job: 'load', loading: null, seat: null, timer: 0, stuck: 0 });
-    return true;
-  },
-  first(state, stage, { id }) {
-    const from = state.customers.findIndex((c) => c.id === id);
-    if (from < 0) return false;
-    const [customer] = state.customers.splice(from, 1);
-    const to = state.customers.findIndex((c) => c.want === customer.want);
-    state.customers.splice(to < 0 ? state.customers.length : to, 0, customer);
-    return true;
-  },
-  refuse(state, stage, { id }) {
-    const index = state.customers.findIndex((c) => c.id === id && !c.finale);
-    if (index < 0) return false;
-    state.customers.splice(index, 1);
-    state.combo = 0;
-    state.comboLeft = 0;
     return true;
   },
 };

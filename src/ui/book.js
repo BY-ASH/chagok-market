@@ -1,9 +1,13 @@
-// 가게 장부: 살 것 찜하기, 일꾼, 강화, 장사, 주문, 꾸미기
+// 가게 장부: 살 것 찜하기, 일꾼, 강화, 장사, 꾸미기
 import { STYLES } from '../data/styles.js';
 import { buyable, remaining } from '../game/shop.js';
 import { JOBS } from '../game/actions.js';
+import { workerStats } from '../game/workers.js';
+import { levelInfo } from '../game/upgrades.js';
+import { SKINS } from '../data/skins.js';
+import { portraits } from '../render/portrait.js';
 
-const TABS = [['shop', '사기'], ['staff', '일꾼'], ['power', '강화'], ['trade', '장사'], ['orders', '주문'], ['deco', '꾸미기']];
+const TABS = [['shop', '사기'], ['staff', '일꾼'], ['power', '강화'], ['trade', '장사'], ['deco', '꾸미기']];
 
 const make = (tag, props = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), props);
@@ -18,6 +22,21 @@ const button = (label, onClick, props = {}) => {
 const row = (title, note, ...buttons) => make('div', { className: 'row' },
   make('div', {}, make('b', { textContent: title }), make('small', { textContent: note })), make('div', { className: 'acts' }, ...buttons));
 const head = (text) => make('h3', { textContent: text });
+// 그림이 있는 카드: 일꾼과 강화
+const card = (icon, title, note, ...rest) => make('div', { className: 'card2' },
+  make('span', { className: 'icon', textContent: icon }),
+  make('div', { className: 'text' }, make('b', { textContent: title }), make('small', { textContent: note })), ...rest);
+const fact = (icon, name, value) => make('div', {}, make('span', { textContent: icon }), make('small', { textContent: name }), make('b', { textContent: value }));
+const dots = (at, max) => '●'.repeat(at) + '○'.repeat(max - at);
+const iconButton = (icon, label, onClick, props) => {
+  const element = button('', onClick, props);
+  element.append(make('span', { textContent: icon }), label);
+  return element;
+};
+const payButton = (s, cost, label, onClick) => button(s.money < cost ? `$${cost} · $${cost - s.money} 모자라요` : `$${cost} ${label}`, onClick,
+  { className: 'pay', disabled: s.money < cost });
+const LEVEL_ICONS = { move: '👟', value: '💰', carry: '🎒' };
+const LEVEL_DOES = { move: '내가 더 빨리 걸어요', value: '파는 음식 값이 올라요', carry: '내가 한 번에 더 많이 들어요' };
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 export function createBook(root, stage, { state, act, look, onLook }) {
@@ -52,31 +71,46 @@ export function createBook(root, stage, { state, act, look, onLook }) {
         ...waiting, head('아직 잠김'), ...locked, head(`산 것 ${owned.length}개`), make('p', { textContent: owned.join(' · ') || '아직 없어요' })];
     },
     staff(s) {
-      const cost = stage.hire[s.hired];
       const jobs = stage.jobs ?? JOBS;
-      const list = s.workers.map((worker) => {
-        const name = worker.hire.startsWith('extra') ? `일꾼 ${worker.hire.slice(5)}` : nameOf(worker.hire);
-        return row(name, '맡길 일을 고르세요', ...jobs.map((job) => button(job.name, () => run({ type: 'assign', hire: worker.hire, role: job.role }), {
-          className: worker.role === job.role ? 'on' : '', disabled: Boolean(job.needs) && !s.owned.includes(job.needs),
-        })));
+      const stats = workerStats(s, stage);
+      const facts = make('div', { className: 'facts' },
+        fact('👥', '일꾼', `${s.workers.length}명`), fact('📦', '한 번에', `${stats.carry}개`), fact('👟', '걸음', s.owned.includes('crew') ? '빠름' : '보통'));
+      const crew = stage.shop.find((item) => item.id === 'crew');
+      const boost = crew && !s.owned.includes('crew')
+        ? make('p', { textContent: `'${crew.name}'을 사면 한 번에 ${stage.limits.worker[1]}개, 걸음도 빨라져요.` }) : '';
+      const cards = s.workers.map((worker) => {
+        const job = jobs.find((j) => j.role === worker.role);
+        const name = worker.hire.startsWith('extra') ? `추가 일꾼 ${worker.hire.slice(5)}` : nameOf(worker.hire);
+        const choices = jobs.map((other) => {
+          const locked = Boolean(other.needs) && !s.owned.includes(other.needs);
+          return iconButton(locked ? '🔒' : other.icon, other.name, () => run({ type: 'assign', hire: worker.hire, role: other.role }),
+            { className: worker.role === other.role ? 'job on' : 'job', disabled: locked });
+        });
+        return card(job.icon, `${name} — 지금 ${job.name}`, job.does, make('div', { className: 'jobs' }, ...choices));
       });
-      return [...list, list.length ? '' : make('p', { textContent: '아직 일꾼이 없어요.' }),
-        row('일꾼 더 뽑기', cost === undefined ? '더 뽑을 수 없어요' : `바로 뽑아요 · $${cost}`,
-          button('뽑기', () => run({ type: 'hire' }), { disabled: cost === undefined || s.money < cost }))];
+      const cost = stage.hire[s.hired];
+      const hire = card('➕', `일꾼 더 뽑기 ${dots(s.hired, stage.hire.length)}`,
+        cost === undefined ? '더 뽑을 수 없어요' : '바로 와서 나르기를 시작해요. 일은 나중에 바꿀 수 있어요.',
+        cost === undefined ? '' : payButton(s, cost, '뽑기', () => run({ type: 'hire' })));
+      return [facts, boost, ...cards, cards.length ? '' : make('p', { textContent: '아직 일꾼이 없어요. 장부의 [사기]에서 찜하거나 아래에서 뽑으세요.' }), hire];
     },
     power(s) {
       const levels = Object.entries(stage.levels).map(([id, level]) => {
-        const at = s.levels[id];
-        const cost = level.costs[at];
-        return row(`${level.name} ${'●'.repeat(at)}${'○'.repeat(5 - at)}`, cost === undefined ? '끝까지 올렸어요' : `한 단계에 ${level.about} · $${cost}`,
-          button('올리기', () => run({ type: 'level', id }), { disabled: cost === undefined || s.money < cost }));
+        const info = levelInfo(s, stage, id);
+        const bar = make('div', { className: 'bar' }, ...Array.from({ length: info.max }, (_, i) => make('i', { className: i < info.at ? 'full' : '' })));
+        const values = make('div', { className: 'values' },
+          make('span', { textContent: `지금 ${info.now}` }),
+          ...(info.next ? [make('b', { textContent: `→ ${info.next}` })] : [make('b', { textContent: '끝까지 올렸어요' })]));
+        return card(LEVEL_ICONS[id], `${level.name} ${info.at}/${info.max}단계`, LEVEL_DOES[id], bar, values,
+          info.next ? payButton(s, info.cost, '올리기', () => run({ type: 'level', id })) : '');
       });
       const locked = s.owned.length < stage.forks.at;
-      const forks = ['charcoal', 'turbo'].map((id) => row(stage.forks[id].name, stage.forks[id].about,
-        button(s.fork === id ? '선택함' : `$${stage.forks.cost}`, () => run({ type: 'fork', id }), {
-          className: s.fork === id ? 'on' : '', disabled: Boolean(s.fork) || locked || s.money < stage.forks.cost,
-        })));
-      return [...levels, head('갈림길: 하나만 고를 수 있어요'), locked ? make('p', { textContent: `물건 ${stage.forks.at}개를 사면 열려요.` }) : '', ...forks];
+      const forks = ['charcoal', 'turbo'].map((id) => card(id === 'turbo' ? '⚡' : '🪵', stage.forks[id].name, stage.forks[id].about,
+        s.fork === id ? make('div', { className: 'chosen', textContent: '✓ 고른 것' })
+          : s.fork ? make('small', { textContent: '하나만 고를 수 있어요' })
+            : locked ? make('small', { textContent: `🔒 물건 ${s.owned.length}/${stage.forks.at}개` })
+              : payButton(s, stage.forks.cost, '고르기', () => run({ type: 'fork', id }))));
+      return [head('계속 올리는 강화'), ...levels, head('화덕 강화: 둘 중 하나만'), ...forks];
     },
     trade(s) {
       return [head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,
@@ -86,24 +120,23 @@ export function createBook(root, stage, { state, act, look, onLook }) {
           className: s.skillId === id ? 'on' : '', disabled: s.skillId !== id && s.skill.cooldown > 0,
         })))];
     },
-    orders(s) {
-      const list = s.customers.filter((c) => c.qty > 0).map((c) => {
-        const tags = c.finale ? '단체' : c.rush ? '큰 주문' : c.vip ? 'VIP' : '';
-        return row(`${stage.theme.orderNames[c.want]} ${c.qty}개 ${tags}`, '',
-          button('먼저', () => run({ type: 'first', id: c.id })),
-          button('거절', () => run({ type: 'refuse', id: c.id }), { disabled: Boolean(c.finale) }));
-      });
-      return [make('p', { textContent: '위에 있을수록 먼저 받아요. 거절하면 연속 덤이 끊겨요.' }), ...list];
-    },
     deco() {
       const choices = look();
+      const pictures = portraits(SKINS);
+      const skins = make('div', { className: 'skins' }, ...SKINS.map((skin) => {
+        const chosen = choices.skin === skin.id;
+        const element = button('', () => { if (!chosen) onLook({ skin: skin.id }); }, { className: chosen ? 'skin on' : 'skin' });
+        element.append(make('img', { src: pictures.get(skin.id) ?? '', alt: '' }), make('b', { textContent: skin.name }),
+          make('small', { textContent: chosen ? '✓ 지금 모습' : skin.about }));
+        return element;
+      }));
       const colors = Object.entries(STYLES).map(([key, { name, colors: list }]) => row(name, '', ...list.map((color, i) => {
         const chip = button(choices[key] === i ? '✓' : '', () => onLook({ [key]: i }), { className: 'chipColor' });
         chip.style.background = css(color);
         chip.setAttribute('aria-label', `${name} ${i + 1}`);
         return chip;
       })));
-      return [make('p', { textContent: '바꾸면 화면을 다시 열어요. 게임은 그대로예요.' }), ...colors,
+      return [make('p', { textContent: '바꾸면 화면을 다시 열어요. 게임은 그대로예요.' }), head('내 캐릭터'), skins, head('가게 색'), ...colors,
         row('마당 좌우 바꾸기', `${stage.theme.gatherName}와 시설 자리가 뒤집혀요`, button(choices.mirror ? '뒤집힘' : '기본', () => onLook({ mirror: !choices.mirror })))];
     },
   };
@@ -119,5 +152,9 @@ export function createBook(root, stage, { state, act, look, onLook }) {
 
   $('#bookButton').addEventListener('click', () => { panel.hidden = false; render(); });
   $('#bookClose').addEventListener('click', () => { panel.hidden = true; });
-  return { get open() { return !panel.hidden; }, close() { panel.hidden = true; } };
+  return {
+    get open() { return !panel.hidden; },
+    close() { panel.hidden = true; },
+    show(id) { tab = id; panel.hidden = false; body.scrollTop = 0; render(); },
+  };
 }

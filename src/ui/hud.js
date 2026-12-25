@@ -78,6 +78,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
   $('#how').addEventListener('click', () => { howto.hidden = false; });
   $('#howClose').addEventListener('click', () => { howto.hidden = true; });
   $('#homeSettings').addEventListener('click', () => { menu.hidden = false; });
+  $('#homeSkin').addEventListener('click', () => book.show('deco'));
   $('#map').addEventListener('click', showHome);
   $('#doneMap').addEventListener('click', () => { dismissed = true; showHome(); });
   if (skipHome) home.hidden = true;

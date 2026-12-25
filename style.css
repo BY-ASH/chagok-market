@@ -75,4 +75,30 @@ button:disabled { opacity: .5; }
 #home { background: linear-gradient(rgba(160,205,245,.97), rgba(255,236,214,.95)); padding-top: max(56px, env(safe-area-inset-top)); }
 .title h2 { margin: 8px 0; }
 #stages #back { margin-bottom: calc(env(safe-area-inset-bottom) + 14px); flex: none; }
-#howto, #menu, #done { z-index: 3; }
+#howto, #menu, #done, #book { z-index: 3; }
+.facts { display: flex; gap: 6px; margin-bottom: 8px; }
+.facts div { flex: 1; display: flex; flex-direction: column; align-items: center; background: #ffefcf; border-radius: 16px; padding: 7px 0; }
+.facts span { font-size: 22px; }
+.facts small { font-size: 11px; color: #8a6a52; }
+.facts b { font-size: 16px; }
+.card2 { display: grid; grid-template-columns: 46px 1fr; gap: 8px 10px; align-items: center; background: #fff; border: 2px solid #f0d7b5; border-radius: 18px; padding: 10px; margin-bottom: 10px; }
+.card2 .icon { font-size: 26px; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; background: #ffefcf; border-radius: 14px; }
+.card2 .text { display: flex; flex-direction: column; gap: 2px; }
+.card2 .text b { font-size: 15px; }
+.card2 small { font-size: 12px; color: #8a6a52; }
+.card2 > :nth-child(n+3) { grid-column: 1 / -1; }
+.card2 .pay { height: 44px; font-size: 14px; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 5px; }
+.jobs .job { height: 56px; padding: 0 2px; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.jobs .job span { font-size: 20px; }
+.bar { display: flex; gap: 4px; }
+.bar i { flex: 1; height: 10px; border-radius: 5px; background: #f0e2cc; }
+.bar i.full { background: #ffb52e; }
+.values { display: flex; justify-content: space-between; font-size: 14px; }
+.values b { color: #1f8a3f; }
+.chosen { font-weight: 900; color: #1f8a3f; text-align: center; }
+.skins { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.skins .skin { height: auto; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; }
+.skin img { width: 100%; max-width: 130px; aspect-ratio: 5 / 6; }
+.skin b { font-size: 14px; }
+.skin small { font-size: 11px; color: #8a6a52; }

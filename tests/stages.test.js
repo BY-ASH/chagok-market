@@ -19,7 +19,7 @@ test('스테이지는 10개, 지금은 2번까지 플레이', () => {
 test('플레이할 수 있는 스테이지는 필요한 테마 정보를 모두 가진다', () => {
   for (const { data } of STAGES.filter((s) => s.data)) {
     for (const item of ['fish', 'cut', 'sea', 'grill', 'seagrill', 'box', 'seabox', 'wood', 'bill']) assert.ok(data.theme.items[item]?.shape, item);
-    for (const key of ['gather', 'cutIn', 'cutOut', 'seasonIn', 'oven', 'packIn', 'take', 'sell', 'cash', 'trash', 'chop', 'fuel']) assert.ok(data.theme.pads[key], key);
+    for (const key of ['gather', 'cutIn', 'seasonIn', 'oven', 'packIn', 'sell', 'cash', 'trash', 'chop']) assert.ok(data.theme.pads[key], key);
     for (const key of ['start', 'raw', 'cut', 'cooked', 'cash', 'takeCooked', 'takeCut']) assert.ok(data.theme.tips[key], key);
   }
 });

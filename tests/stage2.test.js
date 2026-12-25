@@ -57,16 +57,6 @@ test('식탁에 음식을 나르면 값을 받고, 먹고 나가면 식탁이 �
   assert.equal(s.tables[0].dirty, false);
 });
 
-test('배식대: 놓는 칸과 집는 칸이 따로', () => {
-  const s = full(game());
-  s.player.carry = ['grill', 'grill'];
-  at(s, MEAT.stations.counter.zone); run(s, 1);
-  assert.equal(s.stations.counter.in.length, 2);
-  at(s, MEAT.stations.counter.out); run(s, 1);
-  assert.deepEqual(s.player.carry, ['grill', 'grill']);
-  assert.equal(s.stations.counter.in.length, 0);
-});
-
 test('서빙 직원은 배식대에서 식탁으로, 치우기 직원은 식탁을 치운다', () => {
   const s = full(game('clerk', 'clerk2'));
   s.customers = [guest(1, 1, 'grill', 14)]; s.stations.counter.in = Array(20).fill('grill');
@@ -133,7 +123,7 @@ test('식탁, 손님 자리, 남은 단체 손님이 저장된다', () => {
 });
 
 test('칸끼리 떨어져 있고 컨베이어는 칸을 지나지 않는다. 좌우 바꾸기도 된다', () => {
-  const zones = [...Object.entries(MEAT.stations).flatMap(([id, p]) => Object.entries(p).filter(([, v]) => typeof v === 'object').map(([k, z]) => [`${id}.${k}`, z])),
+  const zones = [...Object.entries(MEAT.stations).flatMap(([id, p]) => [...new Set(Object.values(p).filter((v) => typeof v === 'object'))].map((z) => [id, z])),
     ...MEAT.tables.map((z, i) => [`table${i}`, z]), ...MEAT.pads.map((z, i) => [`pad${i}`, z])];
   const problems = [];
   zones.forEach(([a, z], i) => zones.slice(i + 1).forEach(([b, o]) => { if (Math.hypot(z.x - o.x, z.z - o.z) < z.r + o.r + 0.1) problems.push(`${a} ↔ ${b}`); }));
