@@ -59,7 +59,7 @@ export function createHud(root, stage, { settings, onSettings, onRestart, onFini
 
       if (state.done && !dismissed && done.hidden) {
         const seconds = state.stats.seconds;
-        const stars = seconds <= 20 * 60 ? 3 : seconds <= 30 * 60 ? 2 : 1;
+        const stars = seconds <= 12 * 60 ? 3 : seconds <= 18 * 60 ? 2 : 1;
         const best = onFinish(seconds);
         set($('#stars'), '★'.repeat(stars) + '☆'.repeat(3 - stars));
         set($('#result'), `걸린 시간 ${clock(seconds)} · 최고 ${clock(best)} · 판 생선 ${state.stats.sold}개`);

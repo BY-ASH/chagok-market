@@ -1,4 +1,4 @@
-# 눈마을 생선가게 (game3)
+# 차곡상회 (game3)
 
 - 실행: `npm run serve` → http://localhost:8083
 - 검사: `npm test`

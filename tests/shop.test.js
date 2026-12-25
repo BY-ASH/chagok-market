@@ -14,12 +14,12 @@ test('간판은 전부 산 뒤', () => {
 });
 
 test('돈이 모자라면 낸 만큼 저장, 마저 내면 구매', () => {
-  const s = newGame(); s.money = 40; at(s, spot('carry1')); run(s, 3);
+  const s = newGame(); s.money = 20; at(s, spot('carry1')); run(s, 3);
   assert.equal(s.money, 0);
-  assert.equal(s.paid.carry1, 40);
+  assert.equal(s.paid.carry1, 20);
   s.money = 1000; const events = run(s, 3);
   assert.ok(events.includes('buy:carry1'));
-  assert.equal(s.money, 1000 - (STAGE.shop[0].price - 40));
+  assert.equal(s.money, 1000 - (STAGE.shop[0].price - 20));
 });
 
 test('날쌘 기계는 1.5배, 쌍작살은 5마리씩', () => {
