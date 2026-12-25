@@ -1,0 +1,62 @@
+import { createState } from './state.js';
+
+const PILES = ['cutter', 'season', 'oven', 'packer'];
+const ACCEPTS = { cutter: ['fish'], season: ['cut'], oven: ['cut', 'sea'], packer: ['grill', 'seagrill'] };
+const MAKES = { cutter: ['cut'], season: ['sea'], oven: ['grill', 'seagrill'], packer: ['box', 'seabox'] };
+const SELLABLE = ['grill', 'seagrill', 'box', 'seabox'];
+const ITEMS = ['fish', 'cut', 'sea', ...SELLABLE, 'wood'];
+const WORKERS = ['fisher', 'porter', 'lumber', 'clerk'];
+const JOBS = ['load', 'unload', 'counter', 'oven', 'packer', 'season'];
+const MOST_CARRIED = 6;
+
+export function serialize(state) {
+  const { money, cash, wood, burned, owned, paid, customers, stats, done, rng } = state;
+  const stations = { counter: { in: state.stations.counter.in } };
+  for (const id of PILES) stations[id] = { in: state.stations[id].in, out: state.stations[id].out };
+  const workers = state.workers.map(({ role, x, z, carry, job }) => ({ role, x, z, carry, job }));
+  return JSON.stringify({ v: 1, money, cash, wood, burned, owned, paid, customers, stats, done, rng, stations, workers, carry: state.player.carry });
+}
+
+const count = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
+const pile = (list, allowed, max) => Array.isArray(list) && list.length <= max && list.every((item) => allowed.includes(item));
+const worker = (w) => WORKERS.includes(w.role) && JOBS.includes(w.job) && Number.isFinite(w.x) && Number.isFinite(w.z) && pile(w.carry, ITEMS, MOST_CARRIED);
+
+// 저장이 없거나 깨졌으면 null (새 게임으로 시작)
+export function deserialize(text, stage) {
+  try {
+    const d = JSON.parse(text);
+    const max = stage.limits.pile;
+    const workers = d.workers ?? [];
+    const ok = d.v === 1
+      && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 2)
+      && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
+      && Array.isArray(d.owned) && pile(d.carry, ITEMS, MOST_CARRIED)
+      && pile(d.stations.counter.in, SELLABLE, max * 2)
+      && PILES.every((id) => pile(d.stations[id].in, ACCEPTS[id], max) && pile(d.stations[id].out, MAKES[id], max))
+      && Array.isArray(d.customers) && d.customers.length <= stage.limits.queue
+      && d.customers.every((c) => (c.want === 'grill' || (c.want === 'box' && d.owned.includes('packer'))) && count(c.qty, 3) && c.qty >= 1)
+      && workers.every(worker);
+    if (!ok) return null;
+    const state = createState(stage, d.rng);
+    const known = stage.shop.map((item) => item.id);
+    const owned = [...new Set(d.owned.filter((id) => known.includes(id)))];
+    Object.assign(state, {
+      money: d.money, cash: d.cash, wood: d.wood, burned: d.burned, owned, done: owned.includes('sign'),
+      customers: d.customers.map(({ want, qty }) => ({ want, qty })),
+      stats: { sold: d.stats.sold, seconds: d.stats.seconds },
+    });
+    for (const item of stage.shop) {
+      const paid = d.paid[item.id];
+      if (count(paid, item.price - 1) && !owned.includes(item.id)) state.paid[item.id] = paid;
+    }
+    state.workers = workers
+      .filter((w) => owned.includes(w.role))
+      .map(({ role, x, z, carry, job }) => ({ role, x, z, dir: 0, carry: [...carry], timer: 0, stuck: 0, job, loading: null }));
+    state.player.carry = [...d.carry];
+    state.stations.counter.in = [...d.stations.counter.in];
+    for (const id of PILES) Object.assign(state.stations[id], { in: [...d.stations[id].in], out: [...d.stations[id].out] });
+    return state;
+  } catch {
+    return null;
+  }
+}

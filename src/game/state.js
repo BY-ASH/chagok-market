@@ -1,0 +1,36 @@
+export function createState(stage, seed = 1) {
+  return {
+    money: 0,
+    cash: 0,
+    player: { x: stage.start.x, z: stage.start.z, dir: 0, carry: [], timer: 0 },
+    stations: {
+      fishing: { timer: 0 },
+      cutter: { in: [], out: [], timer: 0 },
+      season: { in: [], out: [], timer: 0 },
+      oven: { in: [], out: [], timer: 0 },
+      packer: { in: [], out: [], timer: 0 },
+      tree: { timer: 0 },
+      counter: { in: [], timer: 0 },
+    },
+    wood: 0,
+    burned: 0,
+    customers: [],
+    workers: [],
+    beltTimer: 0,
+    arrive: 0,
+    owned: [],
+    paid: {},
+    payTimer: 0,
+    stats: { sold: 0, seconds: 0 },
+    done: false,
+    rng: seed >>> 0,
+  };
+}
+
+// 저장에 함께 담기도록 난수 상태를 state에 둔다 (mulberry32)
+export function random(state) {
+  let t = (state.rng = (state.rng + 0x6d2b79f5) >>> 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>눈마을 생선가게</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="pad"></div>
+  <div id="hud">
+    <div class="top">
+      <div id="progress"></div>
+      <div id="money">$0</div>
+    </div>
+    <div class="buttons">
+      <button id="mute" type="button" aria-label="소리 켜기 끄기">🔊</button>
+      <button id="reset" type="button" aria-label="처음부터">↻</button>
+    </div>
+    <div id="pointer" hidden>➤</div>
+    <div id="done" hidden>
+      <div class="card">
+        <h1>가게 완성!</h1>
+        <p id="result"></p>
+        <button id="keep" type="button">계속 구경하기</button>
+        <button id="restart" type="button">처음부터</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

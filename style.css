@@ -1,0 +1,16 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #dfeaf2; font-family: system-ui, sans-serif; }
+#scene { display: block; width: 100%; height: 100%; }
+#pad { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+.top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; }
+#progress { background: rgba(30, 40, 55, .75); color: #fff; font-size: 15px; font-weight: 700; padding: 6px 12px; border-radius: 16px; }
+.buttons { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 48px); right: 12px; display: flex; flex-direction: column; gap: 8px; }
+button { pointer-events: auto; font: inherit; border: 0; border-radius: 20px; background: rgba(30, 40, 55, .75); color: #fff; min-width: 40px; height: 40px; padding: 0 12px; }
+#pointer { position: absolute; color: #2fbf40; font-size: 34px; text-shadow: 0 0 4px #fff; }
+#done { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 30, 45, .5); pointer-events: auto; }
+#done[hidden], #pointer[hidden] { display: none; }
+.card { background: #fff; border-radius: 20px; padding: 24px; margin: 24px; text-align: center; }
+.card button { margin: 4px; background: #2f6aa8; }
+#money { background: rgba(30, 40, 55, .75); color: #8ef08e; font-size: 22px; font-weight: 800; padding: 6px 16px; border-radius: 20px; }
+.stick { display: none; position: fixed; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; background: rgba(255,255,255,.25); border: 2px solid rgba(255,255,255,.7); pointer-events: none; }
+.stick i { position: absolute; inset: 28px; border-radius: 50%; background: rgba(255,255,255,.85); }
