@@ -22,7 +22,9 @@ export function createState(stage, seed = 1) {
     collectTimer: 0,
     arrive: 0,
     skill: { active: 0, cooldown: 0 },
-    skillId: 'volley',
+    skillId: stage.defaultSkill ?? 'volley',
+    tables: (stage.tables ?? []).map(() => ({ dirty: false, timer: 0 })),
+    pending: [], // 자리가 나기를 기다리는 단체 손님
     pins: stage.shop.slice(0, stage.pads.length).map((item) => item.id),
     price: 'normal',
     levels: { move: 0, value: 0, carry: 0 },

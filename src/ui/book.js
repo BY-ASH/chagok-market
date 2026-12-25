@@ -53,9 +53,10 @@ export function createBook(root, stage, { state, act, look, onLook }) {
     },
     staff(s) {
       const cost = stage.hire[s.hired];
+      const jobs = stage.jobs ?? JOBS;
       const list = s.workers.map((worker) => {
         const name = worker.hire.startsWith('extra') ? `일꾼 ${worker.hire.slice(5)}` : nameOf(worker.hire);
-        return row(name, '맡길 일을 고르세요', ...JOBS.map((job) => button(job.name, () => run({ type: 'assign', hire: worker.hire, role: job.role }), {
+        return row(name, '맡길 일을 고르세요', ...jobs.map((job) => button(job.name, () => run({ type: 'assign', hire: worker.hire, role: job.role }), {
           className: worker.role === job.role ? 'on' : '', disabled: Boolean(job.needs) && !s.owned.includes(job.needs),
         })));
       });
@@ -86,9 +87,9 @@ export function createBook(root, stage, { state, act, look, onLook }) {
         })))];
     },
     orders(s) {
-      const list = s.customers.map((c) => {
+      const list = s.customers.filter((c) => c.qty > 0).map((c) => {
         const tags = c.finale ? '단체' : c.rush ? '큰 주문' : c.vip ? 'VIP' : '';
-        return row(`${c.want === 'box' ? '🎁 도시락' : '🐟 구이'} ${c.qty}개 ${tags}`, '',
+        return row(`${stage.theme.orderNames[c.want]} ${c.qty}개 ${tags}`, '',
           button('먼저', () => run({ type: 'first', id: c.id })),
           button('거절', () => run({ type: 'refuse', id: c.id }), { disabled: Boolean(c.finale) }));
       });
@@ -103,7 +104,7 @@ export function createBook(root, stage, { state, act, look, onLook }) {
         return chip;
       })));
       return [make('p', { textContent: '바꾸면 화면을 다시 열어요. 게임은 그대로예요.' }), ...colors,
-        row('마당 좌우 바꾸기', '낚시터와 시설 자리가 뒤집혀요', button(choices.mirror ? '뒤집힘' : '기본', () => onLook({ mirror: !choices.mirror })))];
+        row('마당 좌우 바꾸기', `${stage.theme.gatherName}와 시설 자리가 뒤집혀요`, button(choices.mirror ? '뒤집힘' : '기본', () => onLook({ mirror: !choices.mirror })))];
     },
   };
 

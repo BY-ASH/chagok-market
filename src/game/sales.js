@@ -1,5 +1,6 @@
 import { random } from './state.js';
 import { COUNTERS, has, inZone, repeat, skillActive } from './stations.js';
+import { updateHall } from './hall.js';
 
 const EPS = 1e-9;
 const LOOKS = 5;
@@ -38,7 +39,8 @@ function arrive(state, stage, dt) {
 const front = (state, want) => state.customers.find((c) => c.want === want);
 
 // 주문을 다 채우면 덤을 준다
-function finish(state, stage, customer, events) {
+// leaves: 바로 떠난다 (식당 손님은 먹고 나서 떠난다)
+export function finish(state, stage, customer, events, leaves = true) {
   const rule = stage.bonus;
   state.combo = state.comboLeft > 0 ? state.combo + 1 : 1;
   state.comboLeft = rule.comboGap;
@@ -46,10 +48,10 @@ function finish(state, stage, customer, events) {
   const rate = (fast ? rule.fast : 0) + Math.min(state.combo - 1, rule.comboMax) * rule.comboStep;
   const bonus = Math.round(customer.paid * rate);
   state.cash += bonus;
-  state.customers.splice(state.customers.indexOf(customer), 1);
+  if (leaves) state.customers.splice(state.customers.indexOf(customer), 1);
   if (customer.rush) state.stats.rush += 1;
   events.push(`served:${customer.want}:${customer.paid}:${bonus}:${state.combo}:${fast ? 'fast' : ''}`);
-  if (customer.finale && !state.customers.some((c) => c.finale)) {
+  if (customer.finale && !state.pending.length && !state.customers.some((c) => c.finale && c.qty > 0)) {
     state.done = true;
     events.push('done');
   }
@@ -67,6 +69,17 @@ function rush(state, stage, dt, events) {
 
 const clerkAt = (state, zone) => state.workers.some((w) => (w.role === 'clerk' || w.role === 'clerk2') && inZone(w, zone));
 
+// 물건 하나를 손님에게 판다
+export function sellTo(state, stage, customer, item, events) {
+  const value = valueOf(state, stage, item, customer);
+  customer.ordered ??= customer.qty;
+  customer.paid = (customer.paid ?? 0) + value;
+  customer.qty -= 1;
+  state.cash += value;
+  state.stats.sold += 1;
+  events.push('sale');
+}
+
 function serve(state, stage, dt, events, { id, want, needs }) {
   if (needs && !has(state, needs)) return;
   const counter = state.stations[id];
@@ -77,21 +90,17 @@ function serve(state, stage, dt, events, { id, want, needs }) {
   counter.timer = repeat(counter.timer, dt, stage.times.serve, () => {
     const customer = front(state, want);
     if (!customer || !counter.in.length) return false;
-    const item = counter.in.shift();
-    const value = valueOf(state, stage, item, customer);
-    customer.ordered ??= customer.qty;
-    customer.paid = (customer.paid ?? 0) + value;
-    state.cash += value;
-    state.stats.sold += 1;
-    events.push('sale');
-    if (--customer.qty <= 0) finish(state, stage, customer, events);
+    sellTo(state, stage, customer, counter.in.shift(), events);
+    if (customer.qty <= 0) finish(state, stage, customer, events);
     return true;
   });
 }
 
 // 돈 더미를 밟으면 걷힌다. 점원이 있으면 2초마다 점원이 걷는다
 function collect(state, stage, dt, events) {
-  const staffed = COUNTERS.some(({ id }) => clerkAt(state, stage.stations[id].zone));
+  const staffed = stage.tables
+    ? state.workers.some((w) => w.role === 'clerk' || w.role === 'clerk2')
+    : COUNTERS.some(({ id }) => clerkAt(state, stage.stations[id].zone));
   state.collectTimer = staffed ? state.collectTimer + dt : 0;
   if (!state.cash) return;
   const clerk = state.collectTimer >= 2;
@@ -104,8 +113,12 @@ function collect(state, stage, dt, events) {
 
 export function updateSales(state, stage, dt, events) {
   state.comboLeft = Math.max(0, state.comboLeft - dt);
-  arrive(state, stage, dt);
-  rush(state, stage, dt, events);
-  for (const counter of COUNTERS) serve(state, stage, dt, events, counter);
+  if (stage.tables) {
+    updateHall(state, stage, dt, events);
+  } else {
+    arrive(state, stage, dt);
+    rush(state, stage, dt, events);
+    for (const counter of COUNTERS) serve(state, stage, dt, events, counter);
+  }
   collect(state, stage, dt, events);
 }

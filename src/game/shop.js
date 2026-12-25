@@ -47,6 +47,14 @@ export function updateShop(state, stage, dt, events) {
 
   // 마지막 이벤트: 열려 있는 판매대마다 단체 손님이 맨 앞에 온다. 다 내면 완성
   function startFinale() {
+    if (stage.tables) {
+      // 산악회: 두 무리씩 나눠, 식탁이 나는 대로 들어온다
+      state.pending = Object.entries(stage.finale).filter(([want]) => counterOpen(state, want))
+        .flatMap(([want, qty]) => [Math.ceil(qty / 2), Math.floor(qty / 2)].map((half) => ({ id: state.nextId++, want, qty: half, vip: true, look: 0, wait: 0, finale: true })));
+      state.customers = state.customers.filter((c) => c.eat !== undefined);
+      events.push('finale');
+      return;
+    }
     const big = Object.entries(stage.finale)
       .filter(([want]) => counterOpen(state, want))
       .map(([want, qty]) => ({ id: state.nextId++, want, qty, vip: true, look: 0, wait: 0, finale: true }));

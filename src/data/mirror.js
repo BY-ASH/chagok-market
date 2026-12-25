@@ -10,5 +10,6 @@ export const mirrorStage = (stage) => ({
   start: flip(stage.start),
   stations: flip(stage.stations),
   pads: flip(stage.pads),
+  ...(stage.tables && { tables: flip(stage.tables) }),
   belts: Object.fromEntries(Object.entries(stage.belts).map(([id, path]) => [id, path.map(([x, z]) => [-x, z])])),
 });

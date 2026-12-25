@@ -81,7 +81,7 @@ function start() {
     const item = STAGE.shop.find((i) => i.id === id);
     hud.banner(`${item.name} 오픈!`);
     const path = STAGE.belts[id];
-    const where = STAGE.stations[{ season: 'season', packer: 'packer', wood: 'tree' }[id]];
+    const where = STAGE.stations[{ season: 'season', packer: 'packer', wood: 'tree' }[id]] ?? (id.startsWith('table') ? STAGE.tables[Number(id.slice(5)) - 1] : undefined);
     if (where) view.spotlight(where.x, where.z);
     else if (path) view.spotlight(...path[1]);
     buzz(60);
@@ -100,7 +100,7 @@ function start() {
       const [name, id] = event.split(':');
       audio.play(name);
       if (name === 'buy') celebrate(id);
-      if (name === 'finale') { hud.banner('단체 손님이 왔어요!'); view.spotlight(STAGE.stations.counter.x, STAGE.stations.counter.z); }
+      if (name === 'finale') { hud.banner(STAGE.theme.finaleText); view.spotlight((STAGE.tables?.[1] ?? STAGE.stations.counter).x, (STAGE.tables?.[1] ?? STAGE.stations.counter).z); }
       if (name === 'skill') buzz(30);
       if (name === 'rush') hud.banner('큰 주문이 들어왔어요!');
       if (name === 'done') buzz([80, 60, 120]);

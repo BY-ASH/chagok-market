@@ -182,7 +182,29 @@ function signboard(title, color = 0x8a5a35) {
 }
 
 // 마당: 가로 ±8, 세로 -12.5 ~ 11.5. 걸어 다니는 곳 밖에만 꾸민다
-export function createScenery(scene, water = -1, style = {}) {
+// 산장: 주방과 홀을 가르는 낮은 벽과 홀의 깔개, 뒤쪽의 산
+function lodge(scene) {
+  floor(scene, canvasTexture(64, (c, n) => {
+    c.fillStyle = '#a8483c';
+    c.fillRect(0, 0, n, n);
+    c.fillStyle = '#b85a4a';
+    c.fillRect(0, 0, n / 2, n / 2);
+    c.fillRect(n / 2, n / 2, n / 2, n / 2);
+  }, 8, 3.5), 15.4, 7.2, 0, 4.4, 0);
+  const g = new THREE.Group();
+  // 배식대와 돈 칸 자리는 비워 둔다
+  for (const [from, to] of [[-7.9, -5.4], [-1.8, -0.6], [3, 5]]) {
+    block(g, 0x8a5c39, [to - from, 0.5, 0.24], [(from + to) / 2, 0.25, -1.3], 0.07);
+    block(g, 0xd9a066, [to - from + 0.1, 0.1, 0.34], [(from + to) / 2, 0.54, -1.3], 0.04);
+  }
+  for (const [x, z, s] of [[-13, -18, 1.4], [-4, -21, 1.9], [7, -19, 1.6], [15, -15, 1.1]]) {
+    part(g, 'cone', 0x7d8fb0, [7 * s, 5 * s, 6 * s], [x, 2.5 * s, z]);
+    part(g, 'cone', 0xffffff, [2.8 * s, 2 * s, 2.45 * s], [x, 4.03 * s, z]);
+  }
+  scene.add(solid(g));
+}
+
+export function createScenery(scene, water = -1, style = {}, theme = {}) {
   floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03);
   floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01, style.floor);
 
@@ -206,7 +228,9 @@ export function createScenery(scene, water = -1, style = {}) {
   still.castShadow = still.receiveShadow = true;
   scene.add(still);
 
-  const sign = signboard('차곡상회', style.sign);
+  if (theme.scene === 'lodge') lodge(scene);
+
+  const sign = signboard(theme.title ?? '차곡상회', style.sign);
   sign.position.set(0, 0, -12.9);
   scene.add(sign);
 

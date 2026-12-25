@@ -117,6 +117,8 @@ function playerTask(state, stage) {
   for (const { id, accepts, needs } of COUNTERS) {
     if (needs && !has(state, needs)) continue;
     if (inZone(player, places[id].zone)) return put(() => give(player.carry, stations[id].in, accepts, max));
+    // 식당의 배식대는 집는 칸이 따로 있다
+    if (places[id].out && inZone(player, places[id].out)) return { event: 'take', work: () => take(player.carry, stations[id].in, limit) };
   }
   if (inZone(player, places.trash.zone)) return put(() => player.carry.pop() !== undefined);
   return null;

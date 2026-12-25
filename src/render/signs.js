@@ -17,7 +17,28 @@ function drawIcon(c, type, x, y, s) {
   c.strokeStyle = 'rgba(70,40,20,.75)';
   c.lineWidth = s * 0.055;
   const shape = (color, path) => { c.beginPath(); path(); c.fillStyle = color; c.fill(); c.stroke(); };
-  if (style.shape === 'log') {
+  if (style.shape === 'meat') {
+    c.lineWidth = s * 0.055;
+    shape(body, () => c.ellipse(0, 0, s * 0.48, s * 0.36, -0.25, 0, 7));
+    // 마블링과 가운데 뼈
+    c.strokeStyle = belly;
+    c.lineWidth = s * 0.07;
+    c.beginPath();
+    c.ellipse(0, 0, s * 0.3, s * 0.2, -0.25, 0.3, 2.6);
+    c.stroke();
+    c.strokeStyle = 'rgba(70,40,20,.75)';
+    c.lineWidth = s * 0.055;
+    shape(belly, () => c.arc(-s * 0.08, -s * 0.06, s * 0.13, 0, 7));
+  } else if (style.shape === 'steak') {
+    shape(body, () => c.ellipse(0, 0, s * 0.48, s * 0.3, -0.1, 0, 7));
+    c.strokeStyle = '#3a1c10';
+    for (const dx of [-0.2, 0, 0.2]) { c.beginPath(); c.moveTo(s * (dx - 0.06), -s * 0.18); c.lineTo(s * (dx + 0.08), s * 0.18); c.stroke(); }
+    shape(belly, () => c.arc(-s * 0.3, 0, s * 0.08, 0, 7));
+  } else if (style.shape === 'tray') {
+    shape(body, () => c.rect(-s / 2, -s * 0.34, s, s * 0.68));
+    shape('#9a5530', () => c.ellipse(-s * 0.16, 0, s * 0.22, s * 0.18, 0, 0, 7));
+    for (const dy of [-0.14, 0.14]) shape(belly, () => c.arc(s * 0.25, s * dy, s * 0.11, 0, 7));
+  } else if (style.shape === 'log') {
     for (const dy of [-s * 0.18, s * 0.18]) {
       shape(body, () => c.rect(-s / 2, dy - s * 0.15, s, s * 0.3));
       shape(belly, () => c.ellipse(s / 2, dy, s * 0.09, s * 0.15, 0, 0, 7));
@@ -163,6 +184,14 @@ export const bubble = (want, qty, vip, finale) => sprite(`b${want}${qty}${vip}${
   drawIcon(c, want === 'box' ? 'box' : 'grill', 58, 50, 66);
   text(c, `x${qty}`, 138, 52, 46, '#223', 100);
   if (vip) text(c, finale ? '단체' : 'VIP', 56, 18, 22, '#a66a00');
+});
+
+// 치울 식탁 위에 뜨는 표
+export const note = (words) => sprite(`n${words}`, 180, 70, 0.66, (c) => {
+  c.fillStyle = '#3f8fe0';
+  rounded(c, 3, 3, 174, 64, 32);
+  c.fill();
+  text(c, words, 90, 37, 34, '#fff', 150);
 });
 
 export const countLabel = (count, full) => sprite(`c${count}${full}`, 130, 64, 0.62, (c) => {

@@ -1,9 +1,10 @@
 // 스테이지 목록. data가 있는 것만 플레이할 수 있다
 import { STAGE as fish } from './stage-fish.js';
+import { STAGE as meat } from './stage-meat.js';
 
 const list = [
   ['fish', '생선 가게', '🐟', fish],
-  ['meat', '고기 식당', '🍖'],
+  ['meat', '고기 식당', '🍖', meat],
   ['gem', '보석 공방', '💎'],
   ['bakery', '빵집', '🍞'],
   ['juice', '과일 주스', '🍊'],

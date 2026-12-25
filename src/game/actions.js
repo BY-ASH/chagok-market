@@ -57,10 +57,10 @@ const actions = {
   },
   assign(state, stage, { hire, role }) {
     const worker = state.workers.find((w) => w.hire === hire);
-    const job = JOBS.find((j) => j.role === role);
+    const job = (stage.jobs ?? JOBS).find((j) => j.role === role);
     if (!worker || !job || (job.needs && !has(state, job.needs))) return false;
     // 일을 바꾸면 들고 있던 것은 내려놓는다
-    Object.assign(worker, { role, carry: [], job: 'load', loading: null, timer: 0, stuck: 0 });
+    Object.assign(worker, { role, carry: [], job: 'load', loading: null, seat: null, timer: 0, stuck: 0 });
     return true;
   },
   first(state, stage, { id }) {

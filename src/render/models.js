@@ -25,6 +25,24 @@ const SHAPES = {
     part(g, 'capsule', body, [0.25, 0.22, 0.13], [0, 0.08, 0]).rotation.z = Math.PI / 2;
     for (const x of [-0.11, 0.02, 0.15]) part(g, 'bead', belly, [0.05, 0.04, 0.25], [x, 0.14, 0]).rotation.y = 0.35;
   },
+  // 뼈가 붙은 고기 덩어리
+  meat(g, { body, belly }) {
+    part(g, 'ball', body, [0.4, 0.22, 0.32], [0.05, 0.11, 0]);
+    part(g, 'tube', belly, [0.08, 0.3, 0.08], [-0.2, 0.11, 0]).rotation.z = Math.PI / 2;
+    for (const z of [-0.05, 0.05]) part(g, 'bead', belly, [0.1, 0.1, 0.1], [-0.35, 0.11, z]);
+  },
+  // 구운 고기: 석쇠 자국
+  steak(g, { body, belly }) {
+    block(g, body, [0.48, 0.14, 0.34], [0, 0.08, 0], 0.07);
+    for (const x of [-0.11, 0.02, 0.15]) part(g, 'bead', 0x3a1c10, [0.05, 0.04, 0.3], [x, 0.155, 0]).rotation.y = 0.5;
+    part(g, 'bead', belly, [0.1, 0.06, 0.34], [-0.22, 0.09, 0]);
+  },
+  // 한상: 쟁반에 고기와 반찬
+  tray(g, { body, belly }) {
+    block(g, body, [0.6, 0.07, 0.46], [0, 0.035, 0], 0.03);
+    block(g, 0x9a5530, [0.24, 0.09, 0.2], [-0.12, 0.11, 0], 0.04);
+    for (const z of [-0.12, 0.12]) part(g, 'bead', belly, [0.15, 0.09, 0.15], [0.15, 0.1, z]);
+  },
   box(g, { body, belly }) {
     block(g, body, [0.54, 0.17, 0.4], [0, 0.085, 0], 0.05);
     block(g, belly, [0.11, 0.178, 0.41], [0, 0.089, 0], 0.03);
@@ -240,6 +258,57 @@ export function campfire() {
   g.add(light);
   Object.assign(g.userData, { flames, spit, light });
   return g;
+}
+
+// 홀의 둥근 식탁과 의자
+export function diningTable() {
+  return group((p) => {
+    part(p, 'tube', 0x8a5c39, [0.3, 0.6, 0.3], [0, 0.3, 0]);
+    part(p, 'tube', 0xc98f58, [1.55, 0.14, 1.55], [0, 0.66, 0]);
+    part(p, 'torus', 0x8a5c39, [1.55, 1.55, 0.5], [0, 0.66, 0]).rotation.x = Math.PI / 2;
+    part(p, 'tube', 0x4a4f57, [0.46, 0.08, 0.46], [0, 0.77, 0.15]); // 불판
+    for (const x of [-1, 1]) {
+      block(p, 0xb9804f, [0.42, 0.34, 0.46], [x, 0.17, 0.1], 0.08);
+      block(p, 0xe8574d, [0.44, 0.08, 0.48], [x, 0.37, 0.1], 0.04);
+    }
+  });
+}
+
+// 먹고 남긴 그릇
+export function dishes() {
+  return group((p) => {
+    for (const [x, z, n] of [[-0.3, 0.1, 3], [0.3, -0.1, 2], [0.1, 0.4, 1]]) {
+      for (let i = 0; i < n; i++) part(p, 'tube', i % 2 ? 0xdfe6ee : 0xffffff, [0.4, 0.05, 0.4], [x, 0.76 + i * 0.07, z]);
+    }
+    part(p, 'capsule', 0xf2e9d8, [0.05, 0.2, 0.05], [-0.1, 0.8, -0.35]).rotation.z = Math.PI / 2.4;
+    part(p, 'ball', 0xc27b4a, [0.14, 0.05, 0.12], [-0.3, 0.98, 0.1]);
+  });
+}
+
+// 고기 창고: 지붕 있는 저장고
+export function storeShed() {
+  return group((p) => {
+    block(p, 0xa86f44, [2.2, 1.6, 3.2], [-0.3, 0.8, 0], 0.12);
+    block(p, 0x4f6f8f, [2.5, 0.22, 3.6], [-0.2, 1.75, 0], 0.08).rotation.z = -0.18;
+    block(p, 0xf2fbff, [2.3, 0.1, 3.4], [-0.22, 1.9, 0], 0.05).rotation.z = -0.18;
+    block(p, 0x39434f, [0.1, 1.2, 1.7], [0.82, 0.62, 0], 0.04);
+    for (const z of [-0.5, 0, 0.5]) {
+      part(p, 'tube', 0xcfd8e2, [0.04, 0.4, 0.04], [0.95, 1.2, z]);
+      part(p, 'ball', 0xd9555a, [0.26, 0.4, 0.3], [0.95, 0.86, z]);
+    }
+    for (const z of [-1.3, 1.3]) block(p, 0xd9a066, [0.5, 0.42, 0.5], [1.1, 0.21, z], 0.08);
+  });
+}
+
+// 숯가마
+export function kiln() {
+  return group((p) => {
+    part(p, 'ball', 0xb06a4a, [1.7, 1.9, 1.7], [0, 0.3, 0]);
+    for (const y of [0.3, 0.75]) part(p, 'torus', 0x8c4f36, [1.66 - y * 0.35, 1.66 - y * 0.35, 0.5], [0, y, 0]).rotation.x = Math.PI / 2;
+    block(p, 0x2b2024, [0.3, 0.5, 0.6], [0.78, 0.3, 0], 0.1);
+    part(p, 'ball', 0xff8a3a, [0.16, 0.2, 0.34], [0.9, 0.18, 0]);
+    part(p, 'tube', 0x6b4a3a, [0.32, 0.6, 0.32], [-0.2, 1.3, 0]);
+  });
 }
 
 export function trashBin() {

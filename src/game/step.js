@@ -26,7 +26,7 @@ export function step(state, stage, input, dt) {
   const events = [];
   movePlayer(state, stage, input, dt);
   updateSkill(state, stage, input, dt, events);
-  updateWorkers(state, stage, dt);
+  updateWorkers(state, stage, dt, events);
   updateStations(state, stage, dt, events);
   updateSales(state, stage, dt, events);
   updateShop(state, stage, dt, events);

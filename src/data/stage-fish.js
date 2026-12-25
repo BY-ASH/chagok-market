@@ -1,6 +1,13 @@
 const zone = (x, z, r = 1) => ({ x, z, r });
 
 const theme = {
+  title: '차곡상회',
+  scene: 'snow',
+  unit: '판 생선',
+  gatherName: '낚시터',
+  finaleText: '단체 손님이 왔어요!',
+  how: '🐟 낚고 → 손질 → 굽기 → 판매대. 두 가지를 한 번에 들 수 있어요.',
+  orderNames: { grill: '🐟 구이', box: '🎁 도시락' },
   items: {
     fish: { shape: 'fish', body: 0x5b93c9, belly: 0xdcecf7 },
     cut: { shape: 'fillet', body: 0xf29a92, belly: 0xffd9d2 },

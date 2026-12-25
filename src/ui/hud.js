@@ -10,6 +10,7 @@ const clock = (seconds) => `${Math.floor(seconds / 60)}분 ${Math.floor(seconds 
 export function createHud(root, stage, { settings, progress, onSettings, onRestart, onFinish, onStage, alreadyDone, state: current, act, look, onLook, skipHome }) {
   const $ = (id) => root.querySelector(id);
   const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+  $('#howFlow').textContent = stage.theme.how;
   const done = $('#done');
   const menu = $('#menu');
   const banner = $('#banner');
@@ -118,7 +119,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       skill.disabled = !ready;
       skill.classList.toggle('ready', ready);
       skill.classList.toggle('on', active > 0);
-      set(skill.querySelector('span'), active > 0 ? `${Math.ceil(active)}초` : cooldown > 0 ? `${Math.ceil(cooldown)}초 뒤` : ready ? '눌러요!' : '낚시터에서');
+      set(skill.querySelector('span'), active > 0 ? `${Math.ceil(active)}초` : cooldown > 0 ? `${Math.ceil(cooldown)}초 뒤` : ready ? '눌러요!' : `${stage.theme.gatherName}에서`);
 
       const words = tip(state, stage);
       $('#tip').hidden = !words;
@@ -134,7 +135,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
         const next = STAGES[STAGES.findIndex((s) => s.id === stage.id) + 1];
         set($('#next'), next ? `다음 스테이지: ${next.icon} ${next.name}${next.data ? '' : ' (준비 중)'}` : '모든 스테이지를 깼어요!');
         set($('#stars'), '★'.repeat(stars) + '☆'.repeat(3 - stars));
-        set($('#result'), `걸린 시간 ${clock(seconds)} · 최고 ${clock(best)} · 판 생선 ${state.stats.sold}개`);
+        set($('#result'), `걸린 시간 ${clock(seconds)} · 최고 ${clock(best)} · ${stage.theme.unit} ${state.stats.sold}개`);
         done.hidden = false;
       }
     },

@@ -16,15 +16,29 @@ export function serialize(state, stage) {
   for (const id of PILES) stations[id] = { in: state.stations[id].in, out: state.stations[id].out };
   const workers = state.workers.map(({ hire, role, x, z, carry, job }) => ({ hire, role, x, z, carry, job }));
   const { pins, price, skillId, levels, fork, hired } = state;
-  return JSON.stringify({ v: 2, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, fork, hired });
+  const tables = state.tables.map((table) => table.dirty);
+  return JSON.stringify({ v: 2, tables, pending: state.pending, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, fork, hired });
 }
 
 const count = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
 const pile = (list, allowed, max) => Array.isArray(list) && list.length <= max && list.every((item) => allowed.includes(item));
 const worker = (w, most) => WORKERS.includes(w.role) && (w.hire === undefined || WORKERS.includes(w.hire) || /^extra[1-4]$/.test(w.hire)) && JOBS.includes(w.job) && Number.isFinite(w.x) && Number.isFinite(w.z) && pile(w.carry, ITEMS, most);
 const customer = (c, owned, stage) => (c.want === 'grill' || (c.want === 'box' && owned.includes('packer')))
-  && count(c.qty, 99) && c.qty >= 1
+  && count(c.qty, 99) && (c.qty >= 1 || c.eat !== undefined) && (c.eat === undefined || (Number.isFinite(c.eat) && c.eat >= 0))
   && [c.wait, c.paid, c.ordered].every((n) => n === undefined || (Number.isFinite(n) && n >= 0)) && count(c.id) && count(c.look, 4) && typeof c.vip === 'boolean';
+
+// 식당: 식탁마다 손님은 한 무리, 가진 식탁에만
+function seats(d, stage) {
+  if (!stage.tables) return true;
+  const open = stage.baseTables + ['table4', 'table5', 'table6'].filter((id) => d.owned.includes(id)).length;
+  const taken = d.customers.map((c) => c.seat);
+  return Array.isArray(d.tables) && d.tables.length === stage.tables.length && d.tables.every((dirty) => typeof dirty === 'boolean')
+    && taken.every((seat) => count(seat, open - 1)) && new Set(taken).size === taken.length
+    && Array.isArray(d.pending) && d.pending.length <= 8 && d.pending.every((c) => customer(c, d.owned, stage));
+}
+
+// 저장해 둔 손님 정보만 골라 담는다
+const guest = ({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat }) => JSON.parse(JSON.stringify({ id, want, qty, vip, look, wait, paid, ordered, finale, rush, seat, eat }));
 
 // 고른 것들. 옛 저장에는 없으면 기본값
 function choices(d, stage) {
@@ -52,8 +66,8 @@ export function deserialize(text, stage) {
       && Array.isArray(d.owned) && pile(d.carry, ITEMS, carried)
       && pile(d.stations.counter.in, SELLABLE, max * 2) && pile(d.stations.boxCounter?.in ?? [], BOXES, max)
       && PILES.every((id) => pile(d.stations[id].in, ACCEPTS[id], max) && pile(d.stations[id].out, MAKES[id], max))
-      && Array.isArray(d.customers) && ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
-        && d.customers.filter((c) => c.want === want && c.finale).length <= 1)
+      && Array.isArray(d.customers) && seats(d, stage) && (Boolean(stage.tables) || ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
+        && d.customers.filter((c) => c.want === want && c.finale).length <= 1))
       && d.customers.every((c) => customer(c, d.owned, stage))
       && workers.every((w) => worker(w, carried));
     if (!ok) return null;
@@ -62,11 +76,13 @@ export function deserialize(text, stage) {
     const owned = [...new Set(d.owned.filter((id) => known.includes(id)))];
     Object.assign(state, {
       money: d.money, cash: d.cash, wood: d.wood, burned: d.burned, owned, // 단체 주문이 남아 있을 때만 아직 안 끝난 것
-      done: owned.includes('sign') && !(d.done === false && d.customers.some((c) => c.finale)),
-      customers: d.customers.map(({ id, want, qty, vip, look, wait, paid, ordered, finale, rush }) => JSON.parse(JSON.stringify({ id, want, qty, vip, look, wait, paid, ordered, finale, rush }))),
+      done: owned.includes('sign') && !(d.done === false && [...d.customers, ...(d.pending ?? [])].some((c) => c.finale)),
+      customers: d.customers.map(guest),
+      pending: (d.pending ?? []).map(guest),
+      tables: state.tables.map((table, i) => ({ ...table, dirty: d.tables?.[i] === true })),
       nextId: d.nextId,
       stats: { sold: d.stats.sold, seconds: d.stats.seconds, rush: d.stats.rush ?? 0 },
-      price: d.price ?? 'normal', skillId: d.skillId ?? 'volley', fork: d.fork ?? null, hired: d.hired ?? 0,
+      price: d.price ?? 'normal', skillId: d.skillId ?? state.skillId, fork: d.fork ?? null, hired: d.hired ?? 0,
       levels: { ...state.levels, ...d.levels },
     });
     if (d.pins) state.pins = d.pins.map((id) => (owned.includes(id) ? null : id));

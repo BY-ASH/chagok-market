@@ -1,4 +1,5 @@
-import { COUNTERS, MACHINES, catchCount, give, has, repeat, take } from './stations.js';
+import { COUNTERS, MACHINES, catchCount, give, groupOf, has, repeat, take } from './stations.js';
+import { clean, feed, guestAt } from './hall.js';
 
 const EPS = 1e-9;
 const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2'];
@@ -101,7 +102,7 @@ function porter(state, stage, worker, dt) {
   if (worker.carry.length >= limit || !route.pile.length) worker.loading = null;
 }
 
-function act(state, stage, worker, dt) {
+function act(state, stage, worker, dt, events) {
   const places = stage.stations;
   const max = stage.limits.pile;
   if (worker.role === 'fisher') {
@@ -117,9 +118,58 @@ function act(state, stage, worker, dt) {
     });
   } else if (worker.role === 'porter') {
     porter(state, stage, worker, dt);
+  } else if (stage.tables) {
+    (worker.role === 'clerk' ? waiter : cleaner)(state, stage, worker, dt, events);
   } else {
     walk(worker, places[worker.role === 'clerk2' ? 'boxCounter' : 'counter'].zone, workerStats(state, stage), dt);
   }
+}
+
+// 다른 직원이 맡지 않은 식탁
+const free = (state, worker, seat) => !state.workers.some((w) => w !== worker && w.role === worker.role && w.seat === seat);
+const counterOf = (want) => COUNTERS.find((c) => c.want === want).id;
+
+// 서빙 직원: 배식대에서 집어 손님 식탁에 건넨다
+function waiter(state, stage, worker, dt, events) {
+  const stats = workerStats(state, stage);
+  const waiting = (c) => c && c.eat === undefined && c.qty > 0;
+  const has_ = (want) => worker.carry.some((item) => groupOf(item) === want);
+  let guest = guestAt(state, worker.seat);
+  if (!waiting(guest) || (!has_(guest.want) && !state.stations[counterOf(guest.want)].in.length)) {
+    guest = state.customers.find((c) => waiting(c) && free(state, worker, c.seat) && (has_(c.want) || state.stations[counterOf(c.want)].in.length));
+    worker.seat = guest?.seat ?? null;
+    worker.job = 'load';
+  }
+  // 시킨 것과 다른 것을 들고 있으면 배식대에 돌려놓는다
+  const spare = worker.carry.find((item) => !guest || groupOf(item) !== guest.want);
+  if (spare) {
+    const id = counterOf(groupOf(spare));
+    if (walk(worker, stage.stations[id].out, stats, dt)) state.stations[id].in.push(worker.carry.splice(worker.carry.indexOf(spare), 1)[0]);
+    return;
+  }
+  if (!guest) { walk(worker, stage.stations.counter.out, stats, dt); return; }
+  const pile = state.stations[counterOf(guest.want)].in;
+  const goal = Math.min(stats.carry, guest.qty);
+  if (worker.job === 'load') {
+    if (worker.carry.length >= goal || (!pile.length && worker.carry.length)) { worker.job = 'unload'; return; }
+    if (!walk(worker, stage.stations[counterOf(guest.want)].out, stats, dt)) return;
+    worker.timer = repeat(worker.timer, dt, stage.times.transfer, () => worker.carry.length < goal && take(worker.carry, pile, goal));
+  } else {
+    if (!worker.carry.length) { worker.job = 'load'; return; }
+    if (!walk(worker, stage.tables[guest.seat], stats, dt)) return;
+    worker.timer = repeat(worker.timer, dt, stage.times.transfer, () => guest.eat === undefined && feed(state, stage, worker.carry, guest, events));
+  }
+}
+
+function cleaner(state, stage, worker, dt, events) {
+  const stats = workerStats(state, stage);
+  if (!state.tables[worker.seat]?.dirty) {
+    const next = state.tables.findIndex((table, seat) => table.dirty && free(state, worker, seat));
+    worker.seat = next < 0 ? null : next;
+    worker.timer = 0;
+  }
+  if (worker.seat === null) { walk(worker, stage.stations.cash.zone, stats, dt); return; }
+  if (walk(worker, stage.tables[worker.seat], stats, dt) && wait(worker, stage.times.clean, dt)) clean(state, state.tables[worker.seat], events);
 }
 
 // 컨베이어: 시간마다 하나씩 옮긴다
@@ -143,7 +193,7 @@ function belts(state, stage, dt) {
   });
 }
 
-export function updateWorkers(state, stage, dt) {
+export function updateWorkers(state, stage, dt, events = []) {
   // hire는 누구를 뽑았는지, role은 지금 맡은 일 (장부에서 바꿀 수 있다)
   for (const role of ROLES) {
     if (has(state, role) && !state.workers.some((w) => w.hire === role)) {
@@ -151,6 +201,6 @@ export function updateWorkers(state, stage, dt) {
       state.workers.push({ hire: role, role, x, z, dir: 0, carry: [], timer: 0, stuck: 0, job: 'load', loading: null });
     }
   }
-  for (const worker of state.workers) act(state, stage, worker, dt);
+  for (const worker of state.workers) act(state, stage, worker, dt, events);
   belts(state, stage, dt);
 }
