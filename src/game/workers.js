@@ -1,7 +1,7 @@
-import { MACHINES, SELLABLE, catchCount, give, groupOf, has, repeat, take } from './stations.js';
+import { COUNTERS, MACHINES, catchCount, give, has, repeat, take } from './stations.js';
 
 const EPS = 1e-9;
-const ROLES = ['fisher', 'porter', 'lumber', 'clerk'];
+const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2'];
 
 export function workerStats(state, stage) {
   const tier = has(state, 'crew') ? 1 : 0;
@@ -56,15 +56,14 @@ function routes(state, stage) {
   const { stations } = state;
   const places = stage.stations;
   const max = stage.limits.pile;
-  const stock = (group) => stations.counter.in.filter((item) => groupOf(item) === group).length;
-  const counter = (from, group, limit) => ({ id: `counter-${from}`, job: 'counter', group, from: from === 'oven' ? places.oven.out : places.packer.out, pile: stations[from].out, room: limit - stock(group) });
+  const counter = (from, to, limit) => ({ id: `${to}-${from}`, job: to, from: places[from].out, pile: stations[from].out, room: limit - stations[to].in.length });
   const machine = (from, to) => ({ id: `${from}-${to}`, job: to, from: places[from].out, pile: stations[from].out, room: max - stations[to].in.length });
 
   const list = [];
-  if (has(state, 'packer')) list.push(counter('packer', 'box', max));
-  list.push(counter('oven', 'grill', has(state, 'packer') ? 20 : max));
+  if (has(state, 'packer') && !has(state, 'belt4')) list.push(counter('packer', 'boxCounter', max));
+  list.push(counter('oven', 'counter', has(state, 'packer') ? 20 : max));
   if (has(state, 'packer') && !has(state, 'belt3')) list.push(machine('oven', 'packer'));
-  list.push(counter('oven', 'grill', max));
+  list.push(counter('oven', 'counter', max));
   if (has(state, 'season')) {
     if (!has(state, 'belt2')) list.push(machine('season', 'oven'));
     if (!has(state, 'belt1')) list.push(machine('cutter', 'season'));
@@ -74,9 +73,8 @@ function routes(state, stage) {
   return list;
 }
 
-function dropTarget(stage, job) {
-  return job === 'counter' ? stage.stations.counter.zone : stage.stations[job].in;
-}
+const counterJob = (job) => COUNTERS.find((c) => c.id === job);
+const dropTarget = (stage, job) => (counterJob(job) ? stage.stations[job].zone : stage.stations[job].in);
 
 function porter(state, stage, worker, dt) {
   const { stations } = state;
@@ -84,8 +82,8 @@ function porter(state, stage, worker, dt) {
   const stats = workerStats(state, stage);
   if (worker.carry.length && !worker.loading) {
     if (!walk(worker, dropTarget(stage, worker.job), stats, dt)) return;
-    const put = worker.job === 'counter'
-      ? () => give(worker.carry, stations.counter.in, SELLABLE, max, true)
+    const put = counterJob(worker.job)
+      ? () => give(worker.carry, stations[worker.job].in, counterJob(worker.job).accepts, max)
       : () => give(worker.carry, stations[worker.job].in, Object.keys(MACHINES.find((m) => m.id === worker.job).makes), max);
     unload(state, stage, worker, dt, put);
     return;
@@ -120,7 +118,7 @@ function act(state, stage, worker, dt) {
   } else if (worker.role === 'porter') {
     porter(state, stage, worker, dt);
   } else {
-    walk(worker, places.counter.zone, workerStats(state, stage), dt);
+    walk(worker, places[worker.role === 'clerk2' ? 'boxCounter' : 'counter'].zone, workerStats(state, stage), dt);
   }
 }
 
@@ -129,6 +127,7 @@ const BELTS = [
   { id: 'belt1', from: 'cutter', to: 'season', keep: 0 },
   { id: 'belt2', from: 'season', to: 'oven', keep: 0 },
   { id: 'belt3', from: 'oven', to: 'packer', keep: 15 }, // 손님용 구이는 남긴다
+  { id: 'belt4', from: 'packer', to: 'boxCounter', keep: 0 },
 ];
 
 function belts(state, stage, dt) {

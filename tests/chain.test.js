@@ -46,13 +46,13 @@ test('포장대를 사면 약 40%가 도시락, 가끔 VIP', () => {
 });
 
 test('양념도시락은 18원', () => {
-  const s = withOwned('packer'); s.stations.counter.in = ['seabox']; s.customers = [order('box', 1)];
-  at(s, counter.zone); run(s, 0.5);
+  const s = withOwned('packer'); s.stations.boxCounter.in = ['seabox']; s.customers = [{ ...order('box', 1), wait: 99 }];
+  at(s, STAGE.stations.boxCounter.zone); run(s, 0.5);
   assert.equal(s.cash, 18);
 });
 
 test('구이가 60개 차 있어도 도시락을 올릴 수 있다', () => {
   const s = withOwned('packer'); s.stations.counter.in = many('grill', 60); s.player.carry = ['box'];
-  s.customers = []; s.arrive = -999; at(s, counter.zone); run(s, 1);
-  assert.equal(s.stations.counter.in.length, 61);
+  s.customers = []; s.arrive = -999; at(s, STAGE.stations.boxCounter.zone); run(s, 1);
+  assert.deepEqual([s.stations.counter.in.length, s.stations.boxCounter.in.length], [60, 1]);
 });

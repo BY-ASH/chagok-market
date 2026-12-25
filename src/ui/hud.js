@@ -2,6 +2,7 @@ import { available, remaining } from '../game/shop.js';
 import { tip } from '../game/hint.js';
 import { STAGES } from '../data/stages.js';
 import { isUnlocked } from '../game/progress.js';
+import { skillReady } from '../game/skill.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 
@@ -62,7 +63,16 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
   $('#doneMap').addEventListener('click', () => { dismissed = true; showStages(); });
   showStages();
 
+  const skill = $('#skill');
+  let pressed = false;
+  skill.addEventListener('click', () => { pressed = true; });
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); pressed = true; } });
+  skill.querySelector('i').textContent = stage.skill.icon;
+  skill.querySelector('b').textContent = stage.skill.name;
+
   return {
+    // 누른 것은 한 번만 전한다
+    takeSkill() { const was = pressed; pressed = false; return was; },
     get choosing() { return !map.hidden; },
     banner(text) {
       set(banner, text);
@@ -81,6 +91,13 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
         set($('#goalText'), `다음: ${goal.name} $${left}`);
         $('#goalBar').style.width = `${Math.min(100, (state.money / left) * 100)}%`;
       }
+      const { active, cooldown } = state.skill;
+      const ready = skillReady(state, stage);
+      skill.disabled = !ready;
+      skill.classList.toggle('ready', ready);
+      skill.classList.toggle('on', active > 0);
+      set(skill.querySelector('span'), active > 0 ? `${Math.ceil(active)}초` : cooldown > 0 ? `${Math.ceil(cooldown)}초 뒤` : ready ? '눌러요!' : '낚시터에서');
+
       const words = tip(state, stage);
       $('#tip').hidden = !words;
       set($('#tip'), words);

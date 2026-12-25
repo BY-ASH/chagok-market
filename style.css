@@ -39,3 +39,11 @@ button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(90,55,30,.2
 .stage:disabled { opacity: .62; filter: grayscale(.7); }
 .stick { display: none; position: fixed; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; background: rgba(255,255,255,.25); border: 2px solid rgba(255,255,255,.7); pointer-events: none; }
 .stick i { position: absolute; inset: 28px; border-radius: 50%; background: rgba(255,255,255,.85); }
+#skill { position: absolute; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 92px); width: 84px; height: 84px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+#skill i { font-style: normal; font-size: 28px; }
+#skill b { font-size: 12px; }
+#skill span { font-size: 11px; color: #b0661a; }
+#skill.ready { border-color: #ffb01f; background: linear-gradient(#fff3b0, #ffd45a); animation: glow 1s ease-in-out infinite; }
+#skill.on { border-color: #ff7a3c; background: #ffe0c2; }
+#skill:disabled { opacity: .65; }
+@keyframes glow { 50% { box-shadow: 0 0 0 9px rgba(255,200,60,.45), 0 4px 0 rgba(90,55,30,.25); } }

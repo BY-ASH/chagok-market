@@ -2,6 +2,7 @@ import { updateStations } from './stations.js';
 import { updateSales } from './sales.js';
 import { updateShop } from './shop.js';
 import { updateWorkers } from './workers.js';
+import { updateSkill } from './skill.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_DT = 0.1;
@@ -22,6 +23,7 @@ export function step(state, stage, input, dt) {
   dt = Math.min(dt, MAX_DT);
   const events = [];
   movePlayer(state, stage, input, dt);
+  updateSkill(state, stage, input, dt, events);
   updateWorkers(state, stage, dt);
   updateStations(state, stage, dt, events);
   updateSales(state, stage, dt, events);

@@ -6,7 +6,7 @@ import { machineTime, MACHINES, catchCount } from '../src/game/stations.js';
 
 const ids = (s) => available(s, STAGE).map((i) => i.id);
 
-test('구매는 18가지', () => assert.equal(STAGE.shop.length, 18));
+test('구매는 20가지', () => assert.equal(STAGE.shop.length, 20));
 test('처음에는 두 개가 보인다', () => assert.deepEqual(ids(newGame()), ['carry1', 'fisher']));
 test('간판은 전부 산 뒤', () => {
   const s = newGame(); s.owned = STAGE.shop.slice(0, -1).map((i) => i.id);
@@ -32,8 +32,8 @@ test('날쌘 기계는 1.5배, 쌍작살은 5마리씩', () => {
 test('간판을 사면 완료', () => {
   const s = newGame(); s.owned = STAGE.shop.slice(0, -1).map((i) => i.id); s.money = 1e6;
   at(s, spot('sign'));
-  assert.ok(run(s, 4).includes('done'));
-  assert.equal(s.done, true);
+  assert.ok(run(s, 4).includes('finale')) // 완성은 단체 주문 뒤 (v4.test.js);
+  assert.equal(s.done, false);
 });
 
 test('칸끼리 넉넉히 떨어져 있다', () => {

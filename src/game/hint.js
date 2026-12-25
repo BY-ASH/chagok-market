@@ -1,11 +1,11 @@
-import { canHold, carryLimit, groupOf, has, inZone } from './stations.js';
+import { COUNTERS, canHold, carryLimit, counterFor, groupOf, has, inZone } from './stations.js';
 import { available, remaining } from './shop.js';
 
-const stockOf = (state, group) => state.stations.counter.in.filter((item) => groupOf(item) === group).length;
+const stockOf = (state, want) => state.stations[want === 'box' ? 'boxCounter' : 'counter'].in.length;
 
 const boxShort = (state) => {
-  const front = state.customers[0];
-  if (!has(state, 'packer') || front?.want !== 'box') return false;
+  const front = state.customers.find((c) => c.want === 'box');
+  if (!has(state, 'packer') || !front) return false;
   const { packer } = state.stations;
   return stockOf(state, 'box') + packer.out.length + packer.in.length < front.qty;
 };
@@ -21,7 +21,7 @@ function dropFor(state, stage, item) {
   if (item === 'cut' && has(state, 'season') && stations.season.in.length < max) return places.season.in;
   if (item === 'cut' || item === 'sea') return into(stations.oven.in, places.oven.in);
   if (groupOf(item) === 'grill' && boxShort(state) && stations.packer.in.length < max) return places.packer.in;
-  return stockOf(state, groupOf(item)) < max ? places.counter.zone : null;
+  return stockOf(state, groupOf(item)) < max ? places[counterFor(item).id].zone : null;
 }
 
 // 안내 화살표가 가리킬 칸
@@ -30,7 +30,6 @@ export function nextHint(state, stage) {
   const places = stage.stations;
   const max = stage.limits.pile;
   const limit = carryLimit(state, stage);
-  const front = state.customers[0];
 
   // 살 수 있으면 사러 간다
   const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
@@ -56,7 +55,10 @@ export function nextHint(state, stage) {
   }
 
   const clerk = has(state, 'clerk');
-  if (!clerk && front && stockOf(state, front.want)) return places.counter.zone;
+  // 손님이 기다리고 물건도 있는 판매대 (점원이 없는 곳)
+  const waiting = COUNTERS.find((c) => !has(state, c.id === 'counter' ? 'clerk' : 'clerk2')
+    && stockOf(state, c.want) && state.customers.some((customer) => customer.want === c.want));
+  if (waiting) return places[waiting.id].zone;
   if (!clerk && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
   if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
   if (stations.packer.out.length && stockOf(state, 'box') < max) return places.packer.out;

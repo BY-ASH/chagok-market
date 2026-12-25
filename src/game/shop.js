@@ -22,5 +22,12 @@ export function updateShop(state, stage, dt, events) {
   delete state.paid[item.id];
   state.owned.push(item.id);
   events.push(`buy:${item.id}`);
-  if (item.id === 'sign') { state.done = true; events.push('done'); }
+  if (item.id === 'sign') startFinale(state, stage, events);
+}
+
+// 마지막 이벤트: 단체 손님이 맨 앞에 온다. 다 내면 완성
+function startFinale(state, stage, events) {
+  const big = Object.entries(stage.finale).map(([want, qty]) => ({ id: state.nextId++, want, qty, vip: true, look: 0, wait: 0, finale: true }));
+  state.customers.unshift(...big);
+  events.push('finale');
 }

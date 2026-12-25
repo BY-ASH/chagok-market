@@ -8,7 +8,12 @@ export const MACHINES = [
   { id: 'oven', time: 'grill', makes: { cut: 'grill', sea: 'seagrill' } },
   { id: 'packer', needs: 'packer', time: 'pack', makes: { grill: 'box', seagrill: 'seabox' } },
 ];
-export const SELLABLE = ['grill', 'seagrill', 'box', 'seabox'];
+// 판매대마다 받는 물건. want는 그 판매대 손님이 주문하는 종류
+export const COUNTERS = [
+  { id: 'counter', want: 'grill', accepts: ['grill', 'seagrill'] },
+  { id: 'boxCounter', want: 'box', accepts: ['box', 'seabox'], needs: 'packer' },
+];
+export const counterFor = (item) => COUNTERS.find((c) => c.accepts.includes(item));
 const FISH_PER_WOOD = 10;
 
 export const has = (state, id) => state.owned.includes(id);
@@ -106,7 +111,10 @@ function playerTask(state, stage) {
     if (inZone(player, places[id].in)) return put(() => give(player.carry, stations[id].in, Object.keys(makes), max));
     if (inZone(player, places[id].out)) return { event: 'take', work: () => take(player.carry, stations[id].out, limit) };
   }
-  if (inZone(player, places.counter.zone)) return put(() => give(player.carry, stations.counter.in, SELLABLE, max, true));
+  for (const { id, accepts, needs } of COUNTERS) {
+    if (needs && !has(state, needs)) continue;
+    if (inZone(player, places[id].zone)) return put(() => give(player.carry, stations[id].in, accepts, max));
+  }
   if (inZone(player, places.trash.zone)) return put(() => player.carry.pop() !== undefined);
   return null;
 }
@@ -137,7 +145,8 @@ export function updateStations(state, stage, dt, events) {
   } else {
     player.timer = stage.times.transfer;
   }
-  gather(state, stage, dt, events, { station: 'fishing', item: 'fish', time: 'catch', count: catchCount(state) });
+  const boost = state.skill.active > 0 ? stage.skill.factor : 1;
+  gather(state, stage, dt, events, { station: 'fishing', item: 'fish', time: 'catch', count: catchCount(state) * boost });
   if (has(state, 'wood')) gather(state, stage, dt, events, { station: 'tree', item: 'wood', time: 'chop', count: 2 });
   runMachines(state, stage, dt);
 }

@@ -73,13 +73,16 @@ function start() {
 
   function tick(dt, input) {
     // 스테이지를 고르는 동안에는 시간이 흐르지 않는다
-    for (const event of new Set(hud.choosing ? [] : step(state, STAGE, input, dt))) {
+    const events = hud.choosing ? [] : step(state, STAGE, { ...input, skill: hud.takeSkill() }, dt);
+    for (const event of new Set(events)) {
       const [name, id] = event.split(':');
       audio.play(name);
       if (name === 'buy') celebrate(id);
+      if (name === 'finale') { hud.banner('단체 손님이 왔어요!'); view.spotlight(STAGE.stations.counter.x, STAGE.stations.counter.z); }
+      if (name === 'skill') buzz(30);
       if (name === 'done') buzz([80, 60, 120]);
     }
-    hud.sync(state, view.sync(state, dt));
+    hud.sync(state, view.sync(state, dt, events));
   }
 
   // 확인용: 화면이 가려져 그리기가 멈춘 상태에서도 시간을 진행시킨다

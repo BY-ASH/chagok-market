@@ -59,12 +59,12 @@ test('판매대에 서 있어야 팔리고, 큰 주문도 금방 낸다', () => 
   run(s, 2);
   assert.equal(s.cash, 0);
   at(s, counter.zone); run(s, 2);
-  assert.equal(s.cash, 150);
+  assert.equal(s.cash, 180); // 빨리 줘서 덤 20%
   assert.equal(s.stats.sold, 30);
 });
 
 test('VIP 손님은 값이 2배', () => {
-  const s = newGame(); s.stations.counter.in = ['grill']; s.customers = [order('grill', 1, true)];
+  const s = newGame(); s.stations.counter.in = ['grill']; s.customers = [{ ...order('grill', 1, true), wait: 99 }];
   at(s, counter.zone); run(s, 0.5);
   assert.equal(s.cash, 10);
 });
@@ -73,7 +73,7 @@ test('주문은 가게가 커질수록 많아진다', () => {
   for (const [count, min, max] of [[0, 2, 5], [6, 5, 12], [12, 15, 40]]) {
     const s = newGame(); s.owned = STAGE.shop.slice(0, count).map((i) => i.id);
     run(s, 30);
-    assert.equal(s.customers.length, 6);
+    assert.equal(s.customers.length, s.owned.includes('packer') ? 12 : 6); // 줄마다 6명
     assert.ok(s.customers.every((c) => c.qty >= min && c.qty <= max), `${count}: ${s.customers.map((c) => c.qty)}`);
   }
 });

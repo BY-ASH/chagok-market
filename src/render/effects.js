@@ -33,6 +33,7 @@ export function createEffects(scene) {
   const flights = [];
   const sparks = [];
   const sparkMap = dot('255,221,90');
+  const texts = [];
 
   const sprite = (map, x, y, z, size) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
@@ -48,6 +49,13 @@ export function createEffects(scene) {
   };
 
   return {
+    // 글자가 떠올랐다 사라진다
+    float(object, x, y, z) {
+      if (texts.length >= 10) { scene.remove(texts[0].object); texts[0].object.material.map.dispose(); texts[0].object.material.dispose(); texts.shift(); }
+      object.position.set(x, y, z);
+      scene.add(object);
+      texts.push({ object, age: 0 });
+    },
     smoke(x, y, z) { if (puffs.length < 24) puffs.push({ object: sprite(smokeMap, x, y, z, 0.3), age: 0 }); },
     sparkle(x, y, z, count = 8) {
       for (let i = 0; i < count && sparks.length < 60; i++) {
@@ -71,6 +79,13 @@ export function createEffects(scene) {
       }
       snow.position.set(focus.x, 0, focus.z);
       snowGeometry.attributes.position.needsUpdate = true;
+      for (let i = texts.length - 1; i >= 0; i--) {
+        const t = texts[i];
+        t.age += dt;
+        t.object.position.y += dt * (1.4 - t.age);
+        t.object.material.opacity = Math.min(1, (1.3 - t.age) * 3);
+        if (t.age > 1.3) { t.object.material.map.dispose(); drop(texts, i); }
+      }
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i];
         p.age += dt;

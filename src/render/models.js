@@ -197,13 +197,13 @@ export function packerTable() {
   });
 }
 
-export function counterTable() {
+export function counterTable(stripe = 0xe8574d) {
   return group((p) => {
-    table(p, 4.3, 0.95);
-    // 앞을 두른 줄무늬 천
-    for (let i = 0; i < 12; i++) {
-      const x = -1.93 + i * 0.351;
-      const color = i % 2 ? 0xfff6e8 : 0xe8574d;
+    table(p, 2.7, 0.95);
+    // 앞을 두른 줄무늬 천 (판매대마다 색이 다르다)
+    for (let i = 0; i < 7; i++) {
+      const x = -1.053 + i * 0.351;
+      const color = i % 2 ? 0xfff6e8 : stripe;
       block(p, color, [0.352, 0.34, 0.05], [x, 0.45, 0.49], 0.02);
       part(p, 'ball', color, [0.35, 0.22, 0.05], [x, 0.28, 0.49]);
     }

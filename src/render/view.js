@@ -6,7 +6,7 @@ import { createScenery, pine } from './scenery.js';
 import { createEffects } from './effects.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
-import { groupOf } from '../game/stations.js';
+import { COUNTERS, groupOf } from '../game/stations.js';
 import { workerStats } from '../game/workers.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -102,7 +102,7 @@ export function createView(canvas, stage) {
   scene.background = new THREE.Color(0xcfe3f7);
   scene.fog = new THREE.Fog(0xcfe3f7, 30, 52);
   const camera = new THREE.PerspectiveCamera(45, 1, 1, 90);
-  const offset = new THREE.Vector3(0, 20.5, 14);
+  const offset = new THREE.Vector3(0, 22.5, 15.4);
   // 화면이 마당 밖 빈 땅을 많이 보여 주지 않도록 시선을 가둔다
   const look = (x, z) => [clamp(x, -3.6, 3.6), clamp(z, -7, 1.5)];
   const focus = new THREE.Vector3();
@@ -124,6 +124,7 @@ export function createView(canvas, stage) {
   const effects = createEffects(scene);
 
   const at = stage.stations;
+  const words = stage.theme.pads;
   const owned = []; // 산 뒤에만 보이는 것
   const locked = (id, ...objects) => { for (const object of objects) { object.visible = false; owned.push([id, object]); } };
   const mark = (zone, icon, word) => add(S.floorMark(icon, word, zone.r * 1.85), zone.x, zone.z, 0.02);
@@ -134,15 +135,16 @@ export function createView(canvas, stage) {
   const fire = add(M.campfire(), at.oven.x, at.oven.z);
   add(M.counterTable(), at.counter.x, at.counter.z);
   add(M.trashBin(), at.trash.x, at.trash.z);
-  mark(at.fishing.zone, 'fish', '낚시');
-  mark(at.cutter.in, 'fish', '넣기'); mark(at.cutter.out, 'cut', '받기');
-  mark(at.oven.in, 'cut', '굽기'); mark(at.oven.out, 'grill', '받기');
-  mark(at.counter.zone, 'grill', '판매');
-  mark(at.cash.zone, 'money', '돈');
-  mark(at.trash.zone, 'trash', '버림');
-  locked('season', add(M.seasonTable(), at.season.x, at.season.z), mark(at.season.in, 'cut', '양념'), mark(at.season.out, 'sea', '받기'));
-  locked('packer', add(M.packerTable(), at.packer.x, at.packer.z), mark(at.packer.in, 'grill', '포장'), mark(at.packer.out, 'box', '받기'));
-  locked('wood', add(pine(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', '벌목'), mark(at.oven.wood, 'wood', '장작'));
+  mark(at.fishing.zone, 'fish', words.gather);
+  mark(at.cutter.in, 'fish', words.cutIn); mark(at.cutter.out, 'cut', words.cutOut);
+  mark(at.oven.in, 'cut', words.oven); mark(at.oven.out, 'grill', words.take);
+  mark(at.counter.zone, 'grill', words.sell);
+  mark(at.cash.zone, 'money', words.cash);
+  mark(at.trash.zone, 'trash', words.trash);
+  locked('season', add(M.seasonTable(), at.season.x, at.season.z), mark(at.season.in, 'cut', words.seasonIn), mark(at.season.out, 'sea', words.take));
+  locked('packer', add(M.packerTable(), at.packer.x, at.packer.z), mark(at.packer.in, 'grill', words.packIn), mark(at.packer.out, 'box', words.take));
+  locked('packer', add(M.counterTable(0x4f9be0), at.boxCounter.x, at.boxCounter.z), mark(at.boxCounter.zone, 'box', words.sellBox));
+  locked('wood', add(pine(), at.tree.x, at.tree.z), mark(at.tree.zone, 'wood', words.chop), mark(at.oven.wood, 'wood', words.fuel));
   for (const [id, path] of Object.entries(stage.belts)) locked(id, add(M.belt(path)));
   const curves = Object.fromEntries(Object.entries(stage.belts).map(([id, path]) => {
     const curve = new THREE.CurvePath();
@@ -150,7 +152,7 @@ export function createView(canvas, stage) {
     return [id, curve];
   }));
   // [벨트, 보내는 곳, 쪽, 실리는 물건]
-  const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill']]
+  const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
     .map(([id, station, side, type]) => ({ id, station, side, type, left: 0, items: [0, 1, 2].map(() => add(M.item(type))) }));
   function ride(state, dt, time) {
     for (const r of riders) {
@@ -180,7 +182,8 @@ export function createView(canvas, stage) {
     ['packer', 'out', at.packer.x + 0.75, at.packer.z, 0.74],
   ].map(([id, side, x, z, y]) => ({ id, side, x, z, y, draw: stackAt(x, z, y, onTable), label: null, text: '' }));
 
-  const counterPile = stackAt(at.counter.x, at.counter.z, 0.74, (i) => [((i % 8) - 3.5) * 0.5, Math.floor(i / 16) * 0.17, ((Math.floor(i / 8) % 2) - 0.5) * 0.4], 120);
+  const onCounter = (i) => [((i % 5) - 2) * 0.5, Math.floor(i / 10) * 0.17, ((Math.floor(i / 5) % 2) - 0.5) * 0.4];
+  const counters = COUNTERS.map(({ id, want }) => ({ id, want, draw: stackAt(at[id].x, at[id].z, 0.74, onCounter), label: null, text: '' }));
   const woodPile = stackAt(at.oven.x + 0.5, at.oven.z + 1.3, 0, columns(3, 0.3, 0.17));
   const cashPile = stackAt(at.cash.x, at.cash.z, 0, tower, 90);
 
@@ -191,7 +194,6 @@ export function createView(canvas, stage) {
     if (holder.label) scene.remove(holder.label);
     holder.label = key ? add(make(), x, z, y) : null;
   }
-  const stock = { label: null, text: '' };
 
   const player = add(M.person(0xe8504a, 0x3fa7c9, 0xffffff), stage.start.x, stage.start.z);
   const playerLoad = createLoad(player);
@@ -201,16 +203,37 @@ export function createView(canvas, stage) {
 
   const LOOKS = [[0x4f9be0, 0xffd35a], [0x6fbf7a, 0xff8a6b], [0xa983d9, 0x7fe0d0], [0xf29ac0, 0x6bb8ff], [0x8f9cad, 0xf2874a]];
   const customers = new Map();
+  const leaving = [];
   function syncCustomers(state, dt) {
     const present = new Set(state.customers.map((c) => c.id));
-    for (const [id, view] of customers) if (!present.has(id)) { scene.remove(view.model); customers.delete(id); }
-    state.customers.forEach((data, i) => {
-      const x = -i * 0.95;
-      const z = at.counter.z + 1.2 + i * 0.5;
+    for (const [id, view] of customers) {
+      if (present.has(id)) continue;
+      // 다 산 손님은 기뻐서 폴짝 뛰고 돌아간다
+      if (view.label) view.model.remove(view.label);
+      effects.sparkle(view.model.position.x, 1.8, view.model.position.z, 6);
+      leaving.push({ model: view.model, age: 0, side: view.side });
+      customers.delete(id);
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const gone = leaving[i];
+      gone.age += dt;
+      const p = gone.model.position;
+      p.y = gone.age < 0.6 ? Math.abs(Math.sin(gone.age * 10)) * 0.45 : 0;
+      if (gone.age > 0.6) { p.z += dt * 3.5; p.x += gone.side * dt * 1.5; gone.model.rotation.y = gone.side * 0.4; }
+      M.animate(gone.model, dt, gone.age > 0.6);
+      if (gone.age > 2) { scene.remove(gone.model); leaving.splice(i, 1); }
+    }
+    const places = { grill: 0, box: 0 };
+    for (const data of state.customers) {
+      const i = places[data.want]++;
+      const side = data.want === 'box' ? 1 : -1;
+      const counter = at[data.want === 'box' ? 'boxCounter' : 'counter'];
+      const x = counter.x + side * i * 0.7;
+      const z = counter.z + 1.25 + i * 0.55;
       let view = customers.get(data.id);
       if (!view) {
         const [coat, hood] = data.vip ? [0xf2b632, 0xc0392b] : LOOKS[data.look];
-        view = { model: add(M.person(coat, hood, data.look % 2 ? 0xffffff : null), x - 3, z + 2), text: '', label: null };
+        view = { model: add(M.person(coat, hood, data.look % 2 ? 0xffffff : null), x + side * 3, z + 2), text: '', label: null, side };
         customers.set(data.id, view);
       }
       const p = view.model.position;
@@ -218,20 +241,42 @@ export function createView(canvas, stage) {
       const ease = 1 - Math.exp(-dt * 7);
       p.x += (x - p.x) * ease;
       p.z += (z - p.z) * ease;
-      view.model.rotation.y = moving ? Math.atan2(x - p.x, z - p.z) : 0.55; // 줄 선 손님은 얼굴이 보이게 옆으로
+      view.model.rotation.y = moving ? Math.atan2(x - p.x, z - p.z) : -side * 0.55; // 얼굴이 보이게 옆으로
       M.animate(view.model, dt, moving);
-      // 앞의 세 명까지 주문을 보여 준다
-      const key = i < 3 ? `${data.want}${data.qty}${i}` : '';
-      if (key === view.text) return;
+      // 줄마다 앞의 두 명까지 주문을 보여 준다
+      const key = i < 2 ? `${data.want}${data.qty}${i}` : '';
+      if (key === view.text) continue;
       view.text = key;
       if (view.label) view.model.remove(view.label);
       view.label = null;
-      if (!key) return;
-      view.label = S.bubble(data.want, data.qty, data.vip);
+      if (!key) continue;
+      view.label = S.bubble(data.want, data.qty, data.vip, data.finale);
       view.label.position.y = 2.1;
       if (i) view.label.scale.multiplyScalar(0.7);
       view.model.add(view.label);
-    });
+    }
+  }
+
+  // 판 만큼 "+$" 가 떠오르고 돈이 돈 더미로 날아간다
+  let earned = 0;
+  let earnedAt = 'counter';
+  let wait = 0;
+  function cheer(state, dt, events) {
+    for (const event of events) {
+      const [name, want, paid, bonus, combo, fast] = event.split(':');
+      if (name !== 'served') continue;
+      const place = at[want === 'box' ? 'boxCounter' : 'counter'];
+      earnedAt = want === 'box' ? 'boxCounter' : 'counter';
+      if (+bonus > 0) effects.float(S.popup(`${fast ? '빨라요! ' : ''}${+combo > 1 ? `${combo}연속 ` : ''}+$${bonus}`, '#ffe45c'), place.x, 2.9, place.z + 0.4);
+      effects.fly('bill', new THREE.Vector3(place.x, 1.2, place.z), new THREE.Vector3(at.cash.x, 0.4, at.cash.z));
+      wait = Math.min(wait, 0.05);
+    }
+    earned += Math.max(0, state.cash - cashSeen);
+    cashSeen = state.cash;
+    if ((wait -= dt) > 0 || !earned) return;
+    effects.float(S.popup(`+$${earned}`, '#9dff8a'), at[earnedAt].x, 2.2, at[earnedAt].z);
+    earned = 0;
+    wait = 0.5;
   }
 
   const tiles = new Map();
@@ -278,6 +323,7 @@ export function createView(canvas, stage) {
   const last = { x: stage.start.x, z: stage.start.z };
   let carried = [];
   let money = 0;
+  let cashSeen = 0;
   let puff = 0;
   const hand = new THREE.Vector3();
   // 플레이어 짐이 늘거나 줄면 가까운 작업대와 손 사이로 물건이 날아간다
@@ -307,7 +353,8 @@ export function createView(canvas, stage) {
   }
   resize();
 
-  function sync(state, dt) {
+  let stockSeen = {};
+  function sync(state, dt, events = []) {
     time += dt;
     const p = state.player;
     const moving = p.x !== last.x || p.z !== last.z;
@@ -340,14 +387,25 @@ export function createView(canvas, stage) {
       pile.draw(items);
       relabel(pile, items.length ? `${items.length}` : '', () => S.countLabel(items.length, items.length >= limit), pile.x, pile.y + 0.9 + Math.ceil(items.length / 6) * 0.15, pile.z);
     }
-    const counter = state.stations.counter.in;
-    counterPile(counter);
-    const grill = counter.filter((item) => groupOf(item) === 'grill').length;
-    relabel(stock, `${grill},${counter.length - grill}`, () => S.stockLabel(grill, counter.length - grill), at.counter.x + 1.5, 1.45, at.counter.z);
+    for (const counter of counters) {
+      const items = state.stations[counter.id].in;
+      counter.draw(items);
+      const shown = counter.id === 'counter' || state.owned.includes('packer') ? `${items.length}` : '';
+      relabel(counter, shown, () => S.stockLabel(counter.want, items.length), at[counter.id].x, 1.5, at[counter.id].z);
+    }
     woodPile(Array(state.wood).fill('wood'));
     cashPile(Array(Math.min(90, Math.ceil(state.cash / 10))).fill('bill'));
 
     syncCustomers(state, dt);
+    // 방금 팔린 판매대를 기억해 그 위에 글자를 띄운다
+    for (const { id } of COUNTERS) {
+      const count = state.stations[id].in.length;
+      if (count < stockSeen[id]) earnedAt = id;
+      stockSeen[id] = count;
+    }
+    cheer(state, dt, events);
+    // 작살 연사 중에는 반짝인다
+    if (state.skill.active > 0 && Math.random() < dt * 14) effects.sparkle(p.x, 1.2, p.z, 1);
     for (const [id, object] of owned) object.visible = state.owned.includes(id);
     fire.scale.setScalar(state.owned.includes('wood') ? 1.2 : 1);
     syncShop(state);

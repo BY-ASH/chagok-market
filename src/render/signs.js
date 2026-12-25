@@ -148,7 +148,7 @@ function sprite(key, width, height, scale, draw) {
   return result;
 }
 
-export const bubble = (want, qty, vip) => sprite(`b${want}${qty}${vip}`, 200, 120, 0.72, (c) => {
+export const bubble = (want, qty, vip, finale) => sprite(`b${want}${qty}${vip}${finale}`, 200, 120, 0.72, (c) => {
   c.fillStyle = vip ? '#ffe27a' : '#fff';
   c.strokeStyle = vip ? '#a66a00' : '#33404f';
   c.lineWidth = 6;
@@ -162,7 +162,7 @@ export const bubble = (want, qty, vip) => sprite(`b${want}${qty}${vip}`, 200, 12
   c.fill();
   drawIcon(c, want === 'box' ? 'box' : 'grill', 58, 50, 66);
   text(c, `x${qty}`, 138, 52, 46, '#223', 100);
-  if (vip) text(c, 'VIP', 56, 18, 22, '#a66a00');
+  if (vip) text(c, finale ? '단체' : 'VIP', 56, 18, 22, '#a66a00');
 });
 
 export const countLabel = (count, full) => sprite(`c${count}${full}`, 130, 64, 0.62, (c) => {
@@ -172,12 +172,29 @@ export const countLabel = (count, full) => sprite(`c${count}${full}`, 130, 64, 0
   text(c, full ? '가득' : String(count), 65, 34, 38, '#fff', 110);
 });
 
-export const stockLabel = (grill, box) => sprite(`s${grill},${box}`, 300, 76, 0.7, (c) => {
+export const stockLabel = (want, count) => sprite(`s${want}${count}`, 160, 76, 0.7, (c) => {
   c.fillStyle = 'rgba(30,40,55,.82)';
-  rounded(c, 2, 2, 296, 72, 36);
+  rounded(c, 2, 2, 156, 72, 36);
   c.fill();
-  drawIcon(c, 'grill', 52, 38, 52);
-  text(c, String(grill), 112, 40, 40, '#fff', 60);
-  drawIcon(c, 'box', 190, 38, 52);
-  text(c, String(box), 250, 40, 40, '#fff', 60);
+  drawIcon(c, want, 52, 38, 52);
+  text(c, String(count), 112, 40, 40, '#fff', 60);
 });
+
+// 떠오르는 글자 (+$40, 빨라요! 등). 쓰고 나면 버리므로 모아 두지 않는다
+export function popup(value, color) {
+  const material = new THREE.SpriteMaterial({ map: texture(384, 96, (c) => {
+    c.font = '900 56px system-ui';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.lineWidth = 14;
+    c.strokeStyle = '#4a2a14';
+    c.strokeText(value, 192, 50, 360);
+    c.fillStyle = color;
+    c.fillText(value, 192, 50, 360);
+  }), depthTest: false, transparent: true });
+  const result = new THREE.Sprite(material);
+  result.scale.set(2.8, 0.7, 1);
+  result.renderOrder = 12;
+  return result;
+}
