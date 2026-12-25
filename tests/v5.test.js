@@ -67,14 +67,14 @@ test('판매가: 싸게 팔면 손님이 자주, 비싸게 팔면 값이 오른�
   assert.equal(high.cash, 24); // 5 × 1.25 ≈ 6
 });
 
-test('반복 강화: 값이 점점 비싸지고 5단계까지', () => {
+test('반복 강화: 값이 점점 비싸지고 8단계까지', () => {
   const s = newGame(); s.money = 1e5; const before = s.money;
   act(s, STAGE, { type: 'level', id: 'carry' }); const first = before - s.money;
   const mid = s.money; act(s, STAGE, { type: 'level', id: 'carry' });
   assert.ok(mid - s.money > first);
-  for (let i = 0; i < 9; i++) act(s, STAGE, { type: 'level', id: 'carry' });
-  assert.equal(s.levels.carry, 5);
-  assert.equal(carryLimit(s, STAGE), 20);
+  for (let i = 0; i < 12; i++) act(s, STAGE, { type: 'level', id: 'carry' });
+  assert.equal(s.levels.carry, 8);
+  assert.equal(carryLimit(s, STAGE), 26);
   const poor = newGame(); assert.equal(act(poor, STAGE, { type: 'level', id: 'move' }), false);
 });
 
@@ -121,7 +121,7 @@ test('고른 것들이 저장된다. 옛 저장도 읽는다', () => {
   const o = deserialize(JSON.stringify(old), STAGE);
   assert.equal(o.pins.filter(Boolean).length, 3);
   assert.deepEqual(o.workers.map((w) => [w.hire, w.role]), [['fisher', 'fisher']]);
-  for (const bad of [{ pins: ['dragon'] }, { fork: 'x' }, { price: 'free' }, { levels: { move: 9 } }, { hired: 99 }]) {
+  for (const bad of [{ pins: ['dragon'] }, { fork: 'x' }, { price: 'free' }, { levels: { move: 99 } }, { hired: 99 }]) {
     assert.equal(deserialize(JSON.stringify({ ...JSON.parse(serialize(newGame(), STAGE)), ...bad }), STAGE), null, JSON.stringify(bad));
   }
 });

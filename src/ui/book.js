@@ -3,7 +3,7 @@ import { STYLES } from '../data/styles.js';
 import { buyable, remaining } from '../game/shop.js';
 import { JOBS } from '../game/actions.js';
 import { workerStats } from '../game/workers.js';
-import { levelInfo } from '../game/upgrades.js';
+import { levelInfo, levelOpen } from '../game/upgrades.js';
 import { SKINS } from '../data/skins.js';
 import { portraits } from '../render/portrait.js';
 
@@ -35,8 +35,6 @@ const iconButton = (icon, label, onClick, props) => {
 };
 const payButton = (s, cost, label, onClick) => button(s.money < cost ? `$${cost} · $${cost - s.money} 모자라요` : `$${cost} ${label}`, onClick,
   { className: 'pay', disabled: s.money < cost });
-const LEVEL_ICONS = { move: '👟', value: '💰', carry: '🎒' };
-const LEVEL_DOES = { move: '내가 더 빨리 걸어요', value: '파는 음식 값이 올라요', carry: '내가 한 번에 더 많이 들어요' };
 const css = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 export function createBook(root, stage, { state, act, look, onLook }) {
@@ -95,22 +93,28 @@ export function createBook(root, stage, { state, act, look, onLook }) {
       return [facts, boost, ...cards, cards.length ? '' : make('p', { textContent: '아직 일꾼이 없어요. 장부의 [사기]에서 찜하거나 아래에서 뽑으세요.' }), hire];
     },
     power(s) {
-      const levels = Object.entries(stage.levels).map(([id, level]) => {
+      // 갈래별로 묶고, 아직 없는 시설의 강화는 한 줄로 알려 준다
+      const groups = new Map();
+      for (const [id, level] of Object.entries(stage.levels)) {
+        if (!groups.has(level.group)) groups.set(level.group, []);
+        groups.get(level.group).push([id, level]);
+      }
+      const levels = [...groups].flatMap(([group, list]) => [head(group), ...list.map(([id, level]) => {
+        if (!levelOpen(s, stage, id)) return row(`🔒 ${level.name}`, `${level.group === '일꾼' ? '일꾼' : level.group === '컨베이어' ? '컨베이어' : nameOf(level.needs[0])}이 생기면 열려요`);
         const info = levelInfo(s, stage, id);
         const bar = make('div', { className: 'bar' }, ...Array.from({ length: info.max }, (_, i) => make('i', { className: i < info.at ? 'full' : '' })));
-        const values = make('div', { className: 'values' },
-          make('span', { textContent: `지금 ${info.now}` }),
-          ...(info.next ? [make('b', { textContent: `→ ${info.next}` })] : [make('b', { textContent: '끝까지 올렸어요' })]));
-        return card(LEVEL_ICONS[id], `${level.name} ${info.at}/${info.max}단계`, LEVEL_DOES[id], bar, values,
+        const values = make('div', { className: 'values' }, make('span', { textContent: `지금 ${info.now}` }),
+          make('b', { textContent: info.next ? `→ ${info.next}` : '끝까지 올렸어요' }));
+        return card(level.icon, `${level.name} ${info.at}/${info.max}단계`, level.does, bar, values,
           info.next ? payButton(s, info.cost, '올리기', () => run({ type: 'level', id })) : '');
-      });
+      })]);
       const locked = s.owned.length < stage.forks.at;
       const forks = ['charcoal', 'turbo'].map((id) => card(id === 'turbo' ? '⚡' : '🪵', stage.forks[id].name, stage.forks[id].about,
         s.fork === id ? make('div', { className: 'chosen', textContent: '✓ 고른 것' })
           : s.fork ? make('small', { textContent: '하나만 고를 수 있어요' })
             : locked ? make('small', { textContent: `🔒 물건 ${s.owned.length}/${stage.forks.at}개` })
               : payButton(s, stage.forks.cost, '고르기', () => run({ type: 'fork', id }))));
-      return [head('계속 올리는 강화'), ...levels, head('화덕 강화: 둘 중 하나만'), ...forks];
+      return [...levels, head('화덕 강화: 둘 중 하나만'), ...forks];
     },
     trade(s) {
       return [head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,

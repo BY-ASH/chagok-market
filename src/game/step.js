@@ -7,6 +7,7 @@ import { skillActive } from './stations.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_DT = 0.1;
+const WIDE = 13.5;
 
 function movePlayer(state, stage, { dx, dz }, dt) {
   const length = Math.hypot(dx, dz);
@@ -16,8 +17,22 @@ function movePlayer(state, stage, { dx, dz }, dt) {
   const scale = (speed * dt) / Math.max(1, length);
   const { bounds } = stage;
   const p = state.player;
-  p.x = clamp(p.x + dx * scale, bounds.minX, bounds.maxX);
-  p.z = clamp(p.z + dz * scale, bounds.minZ, bounds.maxZ);
+  const x = p.x + dx * scale;
+  const z = p.z + dz * scale;
+  if (!stage.stroll) {
+    p.x = clamp(x, bounds.minX, bounds.maxX);
+    p.z = clamp(z, bounds.minZ, bounds.maxZ);
+  } else {
+    // 마당과 문밖 길을 합친 모양 안에서만. 비스듬히 막히면 한 방향으로 미끄러진다
+    const inYard = (px, pz) => px >= bounds.minX && px <= bounds.maxX && pz >= bounds.minZ && pz <= bounds.maxZ;
+    const open = (px, pz) => inYard(px, pz) || stage.stroll.walk.some((r) => Math.abs(px - r.x) <= r.hw && Math.abs(pz - r.z) <= r.hd);
+    const cx = clamp(x, -WIDE, WIDE);
+    const cz = clamp(z, bounds.minZ, bounds.maxZ);
+    if (open(cx, cz)) { p.x = cx; p.z = cz; }
+    else if (open(cx, p.z)) p.x = cx;
+    else if (open(p.x, cz)) p.z = cz;
+    else if (inYard(p.x, p.z)) { p.x = clamp(x, bounds.minX, bounds.maxX); p.z = cz; }
+  }
   p.dir = Math.atan2(dx, dz);
 }
 

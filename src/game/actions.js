@@ -1,3 +1,4 @@
+import { levelOpen } from './upgrades.js';
 // 장부에서 하는 일. 성공하면 true, 할 수 없으면 아무것도 바꾸지 않고 false
 import { buyable } from './shop.js';
 import { has } from './stations.js';
@@ -6,8 +7,9 @@ export const JOBS = [
   { role: 'fisher', name: '낚시', icon: '🎣', does: '낚시터에서 잡아 손질기에 넣어요' },
   { role: 'porter', name: '나르기', icon: '📦', does: '나온 것을 다음 시설과 판매대로 옮겨요' },
   { role: 'lumber', name: '장작', icon: '🌳', does: '나무터에서 장작을 해 화덕에 넣어요', needs: 'wood' },
-  { role: 'clerk', name: '구이 팔기', icon: '🐟', does: '구이 판매대에서 팔고 돈을 걷어요' },
-  { role: 'clerk2', name: '도시락 팔기', icon: '🍱', does: '도시락 판매대에서 팔고 돈을 걷어요', needs: 'packer' },
+  { role: 'clerk', name: '구이 팔기', icon: '🐟', does: '구이 판매대에서 손님에게 팔아요' },
+  { role: 'clerk2', name: '도시락 팔기', icon: '🍱', does: '도시락 판매대에서 손님에게 팔아요', needs: 'packer' },
+  { role: 'cashier', name: '수금', icon: '💰', does: '돈 칸의 돈을 걸어가서 걷어 와요' },
 ];
 
 function pay(state, cost) {
@@ -40,7 +42,7 @@ const actions = {
     return true;
   },
   level(state, stage, { id }) {
-    if (!pay(state, stage.levels[id]?.costs[state.levels[id]])) return false;
+    if (!levelOpen(state, stage, id) || !pay(state, stage.levels[id]?.costs[state.levels[id]])) return false;
     state.levels[id] += 1;
     return true;
   },

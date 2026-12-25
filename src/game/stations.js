@@ -26,10 +26,13 @@ export const carryLimit = (state, stage) => {
   return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length] + state.levels.carry * 2;
 };
 
+// 강화한 만큼 시간이 준다. 시설 시간 이름과 강화 이름이 같다 (양념·포장·굽기·손질)
+export const faster = (state, stage, id, seconds) => seconds / (1 + (state.levels[id] ?? 0) * (stage.levels[id]?.step ?? 0) / 100);
+
 export const catchCount = (state) => (has(state, 'spear') ? 5 : 1);
 
 export function machineTime(state, stage, { id, time }) {
-  let seconds = stage.times[time];
+  let seconds = faster(state, stage, time, stage.times[time]);
   if (has(state, 'speed')) seconds /= 1.5;
   if (id === 'oven' && bigFire(state)) seconds /= 2;
   if (id === 'oven' && state.fork === 'turbo') seconds /= 2;
@@ -131,9 +134,10 @@ function gather(state, stage, dt, events, { station, item, time, count }) {
   const spot = state.stations[station];
   const limit = carryLimit(state, stage);
   if (!inZone(player, stage.stations[station].zone) || !canHold(player.carry, item, limit)) { spot.timer = 0; return; }
+  const seconds = time === 'catch' ? faster(state, stage, 'catch', stage.times[time]) : stage.times[time];
   spot.timer += dt;
-  while (spot.timer >= stage.times[time] - EPS) {
-    spot.timer -= stage.times[time];
+  while (spot.timer >= seconds - EPS) {
+    spot.timer -= seconds;
     for (let i = 0; i < count && canHold(player.carry, item, limit); i++) player.carry.push(item);
     events.push('catch');
   }

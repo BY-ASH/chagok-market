@@ -19,7 +19,6 @@ export function createState(stage, seed = 1) {
     nextId: 1,
     workers: [],
     beltTimer: 0,
-    collectTimer: 0,
     arrive: 0,
     skill: { active: 0, cooldown: 0 },
     skillId: stage.defaultSkill ?? 'volley',
@@ -27,7 +26,7 @@ export function createState(stage, seed = 1) {
     pending: [], // 자리가 나기를 기다리는 단체 손님
     pins: stage.shop.slice(0, stage.pads.length).map((item) => item.id),
     price: 'normal',
-    levels: { move: 0, value: 0, carry: 0 },
+    levels: Object.fromEntries(Object.keys(stage.levels).map((id) => [id, 0])),
     fork: null,
     hired: 0,
     payLock: null,

@@ -4,13 +4,14 @@ import { STAGES } from '../data/stages.js';
 import { isUnlocked } from '../game/progress.js';
 import { skillReady } from '../game/skill.js';
 import { createBook } from './book.js';
+import { affordable } from '../game/upgrades.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 
 export function createHud(root, stage, { settings, progress, onSettings, onRestart, onFinish, onStage, alreadyDone, state: current, act, look, onLook, skipHome }) {
   const $ = (id) => root.querySelector(id);
   const set = (element, text) => { if (element.textContent !== text) element.textContent = text; };
-  $('#howFlow').textContent = stage.theme.how;
+  $('#howFlow').textContent = stage.stroll ? `${stage.theme.how} 🚪 옆문으로 나가면 ${stage.stroll.name}를 구경해요.` : stage.theme.how;
   const done = $('#done');
   const menu = $('#menu');
   const banner = $('#banner');
@@ -104,6 +105,8 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
     sync(state, edge) {
       set($('#money'), `$${state.money}`);
       set($('#progress'), `가게 ${state.owned.length}/${stage.shop.length}`);
+      // 지금 올릴 수 있는 강화 수
+      set($('#bookButton em'), `${affordable(state, stage) || ''}`);
       const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
       $('#goal').hidden = state.done;
       if (!goal) { set($('#goalText'), '📒 장부에서 살 것을 찜해요'); $('#goalBar').style.width = '0'; }

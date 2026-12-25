@@ -71,19 +71,19 @@ export function nextHint(state, stage) {
     return places.trash.zone;
   }
 
-  const clerk = has(state, 'clerk');
+  const cashier = state.workers.some((w) => w.role === 'cashier');
   // 손님이 기다리고 물건도 있는 판매대 (점원이 없는 곳)
   const staffed = (c) => (stage.tables ? state.workers.some((w) => w.role === 'clerk') : has(state, c.id === 'counter' ? 'clerk' : 'clerk2'));
   const waiting = COUNTERS.find((c) => !staffed(c) && stockOf(state, c.want)
     && state.customers.some((customer) => customer.want === c.want && customer.eat === undefined));
   if (waiting) return counterSpot(state, stage, waiting.id, !stage.tables);
-  if (!clerk && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
+  if (!cashier && state.cash && (!goal || state.money + state.cash >= remaining(state, goal) || state.cash >= 200)) return places.cash.zone;
   if (has(state, 'wood') && !has(state, 'lumber') && state.wood < 5) return places.tree.zone;
   if (stations.packer.out.length && stockOf(state, 'box') < max) return places.packer.out;
   if (stations.oven.out.length && (boxShort(state) || stockOf(state, 'grill') < max)) return places.oven.out;
   if (stations.season.out.length && !has(state, 'belt2') && stations.oven.in.length < max) return places.season.out;
   if (stations.cutter.out.length && !has(state, 'belt1') && stations.oven.in.length < max) return places.cutter.out;
-  if (!clerk && state.cash) return places.cash.zone;
+  if (!cashier && state.cash) return places.cash.zone;
   if (stations.cutter.in.length < max) return places.fishing.zone;
   return places.counter.zone;
 }

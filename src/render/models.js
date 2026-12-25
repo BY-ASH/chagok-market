@@ -59,8 +59,14 @@ const SHAPES = {
 };
 
 let theme = null;
-const geometries = new Map();
-export function setTheme(next) { theme = next; geometries.clear(); }
+// 가게마다 물건 모양이 달라서 테마별로 따로 둔다
+const byTheme = new WeakMap();
+let geometries = new Map();
+export function setTheme(next) {
+  theme = next;
+  if (!byTheme.has(next)) byTheme.set(next, new Map());
+  geometries = byTheme.get(next);
+}
 
 export function itemGeometry(type) {
   if (!geometries.has(type)) {

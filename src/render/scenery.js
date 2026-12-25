@@ -204,26 +204,57 @@ function lodge(scene) {
   scene.add(solid(g));
 }
 
-export function createScenery(scene, water = -1, style = {}, theme = {}) {
+// 이전 가게의 마당: 바닥, 울타리, 간판. open은 터놓는 쪽(+1 또는 -1)
+export function createYard(parent, title, style = {}, open = 1) {
+  floor(parent, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.008, style.floor);
+  const deco = new THREE.Group();
+  for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6);
+  for (let z = -12.05; z <= 11.5; z += 0.55) at(deco, post(style.fence), -open * 8.05, z);
+  parent.add(solid(deco));
+  const sign = signboard(title, style.sign);
+  sign.position.set(0, 0, -12.9);
+  parent.add(sign);
+}
+
+// 옆문 밖 통로와 구경 마루
+export function createWalk(scene, stroll, style = {}) {
+  const side = -Math.sign(stroll.door.x);
+  const deco = new THREE.Group();
+  for (const r of stroll.walk) floor(scene, canvasTexture(512, planks, r.hw / 2, r.hd / 2), r.hw * 2 + 0.6, r.hd * 2 + 0.6, r.x, r.z, 0, style.floor);
+  const [path, deck] = stroll.walk;
+  for (let x = Math.abs(path.x) - path.hw + 0.3; x <= Math.abs(deck.x) - deck.hw; x += 0.55) {
+    for (const z of [path.z - path.hd - 0.35, path.z + path.hd + 0.35]) at(deco, post(style.fence), -side * x, z);
+  }
+  // 마루 끝 난간
+  for (let z = deck.z - deck.hd - 0.3; z <= deck.z + deck.hd + 0.3; z += 0.55) at(deco, post(style.fence), deck.x - side * (deck.hw + 0.35), z);
+  scene.add(solid(deco));
+}
+
+export function createScenery(scene, water = -1, style = {}, theme = {}, stroll = null) {
+  const door = stroll ? Math.sign(stroll.door.x) : 0;
+  const blocked = (x) => door !== 0 && x * door > 8.5; // 문밖에는 꾸밈을 두지 않는다
   floor(scene, canvasTexture(512, snow, 14, 14), 90, 90, 0, 0, -0.03);
   floor(scene, canvasTexture(512, planks, 3, 4.5), 16, 24, 0, -0.5, -0.01, style.floor);
 
   const deco = new THREE.Group();
   for (let x = -8; x <= 8.01; x += 0.55) at(deco, post(style.fence), x, -12.6);
   for (let z = -12.05; z <= 11.5; z += 0.55) {
-    at(deco, post(style.fence), -water * 8.05, z);
-    if (z < -10.8 || z > -5.2) at(deco, post(style.fence), water * 8.05, z);
+    for (const side of [-water, water]) {
+      if (side === water && z >= -10.8 && z <= -5.2) continue; // 낚시터 자리
+      if (side === door && Math.abs(z - stroll.door.z) < 1) continue; // 옆문
+      at(deco, post(style.fence), side * 8.05, z);
+    }
   }
   [[-10, -12], [-7.5, -15], [-3.5, -15.5], [3.5, -15.5], [7.5, -14.5], [10.5, -12.5], [10.4, -6], [10.2, 1], [10.8, 8], [-10.6, -1.5], [-10.2, 3.5], [-10.8, 9], [-5, 13.5], [5.5, 13.8], [12.5, -2], [-12.5, -8]]
-    .forEach(([x, z], i) => at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i));
-  at(deco, snowman(), -9.3, 6, 1.2, 1.1);
-  at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
-  [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => at(deco, barrel(), x, z, 1, i));
-  [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => at(deco, crate(), x, z, 1, i * 0.7));
+    .forEach(([x, z], i) => { if (!blocked(x)) at(deco, pine(), x, z, 0.9 + (i % 3) * 0.18, i); });
+  if (!blocked(-9.3)) at(deco, snowman(), -9.3, 6, 1.2, 1.1);
+  if (!blocked(9.2)) at(deco, snowman(), 9.2, -9.5, 0.9, -0.9);
+  [[9, -2], [9.2, -0.9], [-9, -0.2], [2.9, -13.3], [-3, -13.3]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, barrel(), x, z, 1, i); });
+  [[9.1, 4], [9.1, 5], [-9.1, 8], [-3.9, -13.4]].forEach(([x, z], i) => { if (!blocked(x)) at(deco, crate(), x, z, 1, i * 0.7); });
   [[-9, -11], [9, 9.5], [-8.9, 2], [5, -13.4], [-6, -13.2], [8.9, -5], [-9.4, 11], [3, 12.8], [-2.5, 13]]
-    .forEach(([x, z], i) => at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i));
+    .forEach(([x, z], i) => { if (!blocked(x)) at(deco, drift(), x, z, 0.8 + (i % 3) * 0.25, i); });
   at(deco, cabin(), 6.6, -14.4, 1, -0.15);
-  at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
+  if (!blocked(-10.8)) at(deco, cabin(), -10.8, -5.8, 1, Math.PI / 2 - 0.2);
   const still = new THREE.Mesh(merge(deco), painted);
   still.castShadow = still.receiveShadow = true;
   scene.add(still);

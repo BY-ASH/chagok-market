@@ -8,7 +8,7 @@ const VIP_RATE = 0.08;
 
 // 판매가, 강화, 화덕, 손님 부르기를 모두 반영한 값
 function valueOf(state, stage, item, customer) {
-  const rate = stage.prices_modes[state.price].value * (1 + state.levels.value * 0.06)
+  const rate = stage.prices_modes[state.price].value * (1 + state.levels.value * stage.levels.value.step / 100)
     * (state.fork === 'charcoal' ? 1.15 : 1) * (skillActive(state, 'call') ? stage.skills.call.factor : 1);
   return Math.round(stage.prices[item] * rate) * (customer.vip ? 2 : 1);
 }
@@ -28,7 +28,7 @@ function arrive(state, stage, dt) {
     && state.customers.filter((customer) => customer.want === c.want).length < stage.limits.queue).map((c) => c.want);
   if (!open.length) { state.arrive = 0; return; }
   state.arrive += dt;
-  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1);
+  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1) / (1 + state.levels.arrive * stage.levels.arrive.step / 100);
   if (state.arrive < stage.times.arrive * pace - EPS) return;
   state.arrive = 0;
   const order = newOrder(state, stage);
@@ -96,16 +96,10 @@ function serve(state, stage, dt, events, { id, want, needs }) {
   });
 }
 
-// 돈 더미를 밟으면 걷힌다. 점원이 있으면 2초마다 점원이 걷는다
-function collect(state, stage, dt, events) {
-  const staffed = stage.tables
-    ? state.workers.some((w) => w.role === 'clerk' || w.role === 'clerk2')
-    : COUNTERS.some(({ id }) => clerkAt(state, stage.stations[id].zone));
-  state.collectTimer = staffed ? state.collectTimer + dt : 0;
-  if (!state.cash) return;
-  const clerk = state.collectTimer >= 2;
-  if (!clerk && !inZone(state.player, stage.stations.cash.zone)) return;
-  if (clerk) state.collectTimer = 0;
+// 돈 더미는 밟거나, 수금원이 그 칸까지 와야 걷힌다
+function collect(state, stage, events) {
+  const { zone } = stage.stations.cash;
+  if (!state.cash || !(inZone(state.player, zone) || state.workers.some((w) => w.role === 'cashier' && inZone(w, zone)))) return;
   state.money += state.cash;
   state.cash = 0;
   events.push('coin');
@@ -120,5 +114,5 @@ export function updateSales(state, stage, dt, events) {
     rush(state, stage, dt, events);
     for (const counter of COUNTERS) serve(state, stage, dt, events, counter);
   }
-  collect(state, stage, dt, events);
+  collect(state, stage, events);
 }

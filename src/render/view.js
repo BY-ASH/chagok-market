@@ -1,96 +1,20 @@
 import * as THREE from '../../vendor/three/three.module.js';
 import * as M from './models.js';
 import * as S from './signs.js';
-import { part, solid } from './shapes.js';
+import { createStack, createLoad, createPool, columns } from './stacks.js';
+import { LOOKS, VIP, COATS, OUTFITS } from './outfits.js';
+import { createNeighbor } from './neighbor.js';
 import { createScenery, pine } from './scenery.js';
 import { createEffects } from './effects.js';
 import { STYLES, readStyle } from '../data/styles.js';
 import { readSkin } from '../data/skins.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
-import { COUNTERS, groupOf } from '../game/stations.js';
+import { COUNTERS } from '../game/stations.js';
 import { tableCount } from '../game/hall.js';
 import { workerStats } from '../game/workers.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const matrix = new THREE.Matrix4();
-
-// 물건 탑. 같은 물건은 한 번에 그린다. place(i) → [x, y, z, 돌림]
-function createStack(parent, place, capacity) {
-  const meshes = new Map();
-  let last = '';
-  return (items) => {
-    const key = items.join();
-    if (key === last) return;
-    last = key;
-    for (const mesh of meshes.values()) mesh.count = 0;
-    items.slice(0, capacity).forEach((type, i) => {
-      let mesh = meshes.get(type);
-      if (!mesh) { mesh = M.instances(M.itemGeometry(type), capacity); meshes.set(type, mesh); parent.add(mesh); }
-      const [x, y, z, turn = 0] = place(i);
-      mesh.setMatrixAt(mesh.count++, matrix.makeRotationY(turn).setPosition(x, y, z));
-      mesh.instanceMatrix.needsUpdate = true;
-    });
-  };
-}
-
-const columns = (count, dx = 0.62, dy = 0.17, dz = 0) => (i) => [((i % count) - (count - 1) / 2) * dx, Math.floor(i / count) * dy, dz];
-
-// 짐은 한 층에 2개씩, 층마다 엇갈려 쌓아 어느 방향에서도 두툼해 보이게 한다
-const bundle = (i) => {
-  const layer = Math.floor(i / 2);
-  const side = (i % 2 ? 1 : -1) * 0.15;
-  return layer % 2 ? [side, layer * 0.17, 0, Math.PI / 2] : [0, layer * 0.17, side, 0];
-};
-
-// 사람이 든 짐: 먼저 든 종류는 등에, 다른 종류는 가슴 앞에
-function createLoad(model) {
-  const back = new THREE.Group();
-  const front = new THREE.Group();
-  back.position.set(0, 0.6, -0.55);
-  front.position.set(0, 0.68, 0.68);
-  model.userData.body.add(back, front);
-  const backStack = createStack(back, bundle, 50);
-  const frontStack = createStack(front, bundle, 50);
-  return (carry, time, moving) => {
-    const first = carry.length ? groupOf(carry[0]) : null;
-    const second = carry.filter((item) => groupOf(item) !== first);
-    backStack(carry.filter((item) => groupOf(item) === first));
-    frontStack(second);
-    const sway = moving ? Math.sin(time * 9) * Math.min(0.09, carry.length * 0.003) : 0;
-    back.rotation.z = sway;
-    front.rotation.z = -sway * 0.6;
-    return second.length > 0;
-  };
-}
-
-// 낚시터: 눈 둑에 둘러싸인 물. 물고기 그림자가 헤엄친다
-function createPool(stage, place) {
-  const group = new THREE.Group();
-  const still = new THREE.Group();
-  part(still, 'ball', 0x2f86c8, [3, 0.12, 4.7], [0, 0, 0]);
-  part(still, 'ball', 0x5fc0ea, [2.3, 0.14, 3.8], [0, 0.005, 0]);
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2;
-    part(still, 'ball', 0xffffff, [0.55 + (i % 3) * 0.14, 0.3, 0.55], [Math.cos(a) * 1.55, 0.04, Math.sin(a) * 2.4]);
-  }
-  group.add(solid(still));
-  const swimmers = [0, 1, 2, 3].map((i) => {
-    const fish = M.item('fish');
-    group.add(fish);
-    return { fish, radius: 0.35 + i * 0.2, speed: 0.6 + i * 0.13, offset: i * 1.7 };
-  });
-  return {
-    group,
-    swim(time) {
-      for (const { fish, radius, speed, offset } of swimmers) {
-        const a = time * speed + offset;
-        fish.position.set(Math.cos(a) * radius, -0.02 + Math.max(0, Math.sin(time * 1.3 + offset * 3) - 0.9) * 3, Math.sin(a) * radius * 1.8);
-        fish.rotation.y = Math.atan2(-Math.cos(a) * 1.8, -Math.sin(a));
-      }
-    },
-  };
-}
 
 export function createView(canvas, stage, style = {}) {
   const chosen = readStyle(style);
@@ -127,7 +51,10 @@ export function createView(canvas, stage, style = {}) {
   const add = (object, x = 0, z = 0, y = 0) => { object.position.set(x, y, z); scene.add(object); return object; };
   // 낚시터가 있는 쪽 (좌우를 바꾸면 +1)
   const water = Math.sign(stage.stations.fishing.x);
-  createScenery(scene, water, colors, stage.theme);
+  createScenery(scene, water, colors, stage.theme, stage.stroll);
+  // 옆문 밖에 보이는 이전 가게
+  const neighbor = stage.stroll ? createNeighbor(scene, stage, { colors, skin: readSkin(style.skin) }) : null;
+  let zoom = 1;
   const hall = Boolean(stage.tables);
   const effects = createEffects(scene);
 
@@ -162,16 +89,19 @@ export function createView(canvas, stage, style = {}) {
   }));
   // [벨트, 보내는 곳, 쪽, 실리는 물건]
   const riders = [['belt1', 'cutter', 'out', 'cut'], ['belt2', 'season', 'out', 'sea'], ['belt3', 'oven', 'out', 'grill'], ['belt4', 'packer', 'out', 'box']]
-    .map(([id, station, side, type]) => ({ id, station, side, type, left: 0, items: [0, 1, 2].map(() => add(M.item(type))) }));
+    .map(([id, station, side, type]) => ({ id, station, side, type, left: 0, items: Array.from({ length: 9 }, () => add(M.item(type))) }));
   function ride(state, dt, time) {
     for (const r of riders) {
       const count = state.stations[r.station][r.side].length;
       // 최근에 물건이 있었으면 잠깐 더 흘려 보낸다
       r.left = state.owned.includes(r.id) && (count || r.before > count) ? 1.2 : r.left - dt;
       r.before = count;
+      // 강화한 만큼 더 빨리, 더 많이 실려 간다
+      const shown = 3 + state.levels.beltLoad;
+      const speed = 0.45 * (1 + state.levels.beltSpeed * 0.25);
       r.items.forEach((mesh, i) => {
-        mesh.visible = r.left > 0;
-        if (mesh.visible) mesh.position.copy(curves[r.id].getPointAt((time * 0.45 + i / 3) % 1));
+        mesh.visible = r.left > 0 && i < shown;
+        if (mesh.visible) mesh.position.copy(curves[r.id].getPointAt((time * speed + i / shown) % 1));
       });
     }
   }
@@ -227,15 +157,6 @@ export function createView(canvas, stage, style = {}) {
   harpoon.visible = false;
   const arrow = add(M.arrow());
 
-  // 손님 다섯 가지 모습
-  const LOOKS = [
-    { coat: 0x4f9be0, trim: 0xffd35a, pants: 0x3b4a63, hair: 0x3a2a20, style: 'short', hat: 'beanie', extra: ['buttons'] },
-    { coat: 0x6fbf7a, trim: 0xff8a6b, hair: 0xa85a2a, style: 'tails', extra: ['scarf'] },
-    { coat: 0xa983d9, trim: 0x7fe0d0, hair: 0x26201e, style: 'bob', extra: ['ribbon'] },
-    { coat: 0xf29ac0, trim: 0x6bb8ff, hair: 0xd9a34a, style: 'bob', hat: 'hood', extra: ['buttons'] },
-    { coat: 0x8f9cad, trim: 0xf2874a, pants: 0x4a4038, hair: 0x6b6460, style: 'short', hat: 'cap', extra: ['belt', 'mustache'] },
-  ];
-  const VIP = { coat: 0xf2b632, trim: 0xc0392b, pants: 0x4a2f55, hair: 0x6b4128, style: 'bob', hat: 'crown', extra: ['scarf', 'buttons'] };
   const customers = new Map();
   const leaving = [];
   function syncCustomers(state, dt) {
@@ -337,16 +258,6 @@ export function createView(canvas, stage, style = {}) {
     }
   }
 
-  // 직원 옷 색
-  const COATS = { fisher: 0x34b3a0, porter: 0xf2a03d, lumber: 0x7ea84a, clerk: 0x9d6fd1, clerk2: 0x5a86d8 };
-  // 직원은 맡은 일에 따라 모자와 차림이 다르다
-  const OUTFITS = {
-    fisher: { trim: 0x2f6f66, hat: 'straw', extra: ['overalls'], pants: 0x2f6f66 },
-    porter: { trim: 0x3f7fc0, hat: 'cap', extra: ['backpack', 'belt'] },
-    lumber: { trim: 0xc0502f, hat: 'beanie', extra: ['belt', 'buttons'], pants: 0x5a4a32 },
-    clerk: { trim: 0xf2c14e, hat: 'bandana', hair: 0x3a2a20, style: 'bob', extra: ['apron'] },
-    clerk2: { trim: 0xff8a6b, hat: 'bandana', hair: 0xa85a2a, style: 'tails', extra: ['apron'] },
-  };
   const workers = new Map();
   function syncWorkers(state, dt, time) {
     for (const worker of state.workers) {
@@ -483,12 +394,23 @@ export function createView(canvas, stage, style = {}) {
     arrow.visible = Math.hypot(p.x - hint.x, p.z - hint.z) > hint.r;
 
     if (spotlight && (spotlight.left -= dt) <= 0) spotlight = null;
-    const [x, z] = look(spotlight?.x ?? p.x, spotlight?.z ?? p.z);
+    // 문밖에 나가면 이전 가게가 보이게 물러나서 비춘다
+    const side = stage.stroll ? Math.sign(stage.stroll.door.x) : 0;
+    const outside = side !== 0 && p.x * side > stage.bounds.maxX + 0.5;
+    if (outside) arrow.visible = false;
+    neighbor?.update(dt, time, p);
+    zoom += ((outside ? 1.55 : 1) - zoom) * (1 - Math.exp(-dt * 3));
+    const [x, z] = outside ? [stage.stroll.offset.x * 0.84, 0] : look(spotlight?.x ?? p.x, spotlight?.z ?? p.z);
     const ease = 1 - Math.exp(-dt * (spotlight ? 4 : 6));
     focus.x += (x - focus.x) * ease;
     focus.z += (z - focus.z) * ease;
-    camera.position.copy(focus).add(offset);
+    camera.position.copy(focus).addScaledVector(offset, zoom);
     camera.lookAt(focus);
+    scene.fog.near = 30 * zoom;
+    scene.fog.far = 52 * zoom;
+    // 해(그림자)는 보는 곳을 따라다닌다
+    sun.position.set(focus.x - 10, 16, 8);
+    sun.target.position.set(focus.x, 0, 0);
     renderer.render(scene, camera);
     return edgeOf(hint);
   }

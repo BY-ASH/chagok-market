@@ -13,6 +13,7 @@ test('스테이지는 10개, 지금은 2번까지 플레이', () => {
   assert.deepEqual(STAGES.filter((s) => s.data).map((s) => s.id), ['fish', 'meat']);
   assert.deepEqual(STAGES.slice(0, 3).map((s) => s.name), ['생선 가게', '고기 식당', '보석 공방']);
   assert.equal(stageById('fish').data, STAGE);
+  assert.equal(stageById('meat').data.stroll.previous, STAGE);
   assert.equal(stageById('nothing'), undefined);
 });
 

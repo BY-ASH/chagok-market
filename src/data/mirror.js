@@ -11,5 +11,7 @@ export const mirrorStage = (stage) => ({
   stations: flip(stage.stations),
   pads: flip(stage.pads),
   ...(stage.tables && { tables: flip(stage.tables) }),
+  // 구경하는 이전 가게도 같이 뒤집는다
+  ...(stage.stroll && { stroll: { ...flip({ ...stage.stroll, previous: null }), previous: mirrorStage(stage.stroll.previous) } }),
   belts: Object.fromEntries(Object.entries(stage.belts).map(([id, path]) => [id, path.map(([x, z]) => [-x, z])])),
 });

@@ -6,7 +6,7 @@ const ACCEPTS = { cutter: ['fish'], season: ['cut'], oven: ['cut', 'sea'], packe
 const MAKES = { cutter: ['cut'], season: ['sea'], oven: ['grill', 'seagrill'], packer: ['box', 'seabox'] };
 const SELLABLE = ['grill', 'seagrill', 'box', 'seabox'];
 const ITEMS = ['fish', 'cut', 'sea', ...SELLABLE, 'wood'];
-const WORKERS = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2'];
+const WORKERS = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
 const JOBS = ['load', 'unload', 'counter', 'boxCounter', 'oven', 'packer', 'season'];
 const BOXES = ['box', 'seabox'];
 
@@ -46,7 +46,7 @@ function choices(d, stage) {
   const ok = (d.pins === undefined || (Array.isArray(d.pins) && d.pins.length === stage.pads.length && d.pins.every(known)))
     && (d.price === undefined || Object.hasOwn(stage.prices_modes, d.price))
     && (d.skillId === undefined || Object.hasOwn(stage.skills, d.skillId))
-    && (d.levels === undefined || Object.entries(d.levels).every(([id, n]) => Object.hasOwn(stage.levels, id) && count(n, 5)))
+    && (d.levels === undefined || Object.entries(d.levels).every(([id, n]) => Object.hasOwn(stage.levels, id) && count(n, stage.levels[id].costs.length)))
     && (d.fork === undefined || d.fork === null || d.fork === 'charcoal' || d.fork === 'turbo')
     && (d.hired === undefined || count(d.hired, stage.hire.length))
     && (d.stats.rush === undefined || count(d.stats.rush));
@@ -59,7 +59,7 @@ export function deserialize(text, stage) {
     const d = JSON.parse(text);
     const max = stage.limits.pile;
     const workers = d.workers ?? [];
-    const carried = stage.limits.carry.at(-1) + 10; // 짐 주머니 강화
+    const carried = stage.limits.carry.at(-1) + stage.levels.carry.costs.length * 2; // 짐 주머니 강화
     const ok = d.v === 2 && (d.stage ?? 'fish') === stage.id && choices(d, stage)
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0

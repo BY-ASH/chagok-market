@@ -21,7 +21,7 @@ const guest = (id, seat, want, qty) => ({ id, seat, want, qty, vip: false, look:
 const full = (s) => { s.arrive = -999; return s; };
 
 test('2단계를 고를 수 있고 새 스킬은 달리기', () => {
-  assert.equal(STAGES[1].data, MEAT);
+  assert.equal(STAGES[1].data.shop, MEAT.shop);
   assert.equal(MEAT.id, 'meat');
   assert.equal(game().skillId, 'dash');
   for (const item of ['fish', 'cut', 'sea', 'grill', 'seagrill', 'box', 'seabox', 'wood', 'bill']) assert.ok(MEAT.theme.items[item]?.shape, item);
@@ -65,7 +65,7 @@ test('서빙 직원은 배식대에서 식탁으로, 치우기 직원은 식탁�
   assert.equal(s.tables[2].dirty, false);
   assert.equal(s.stations.counter.in.length, 6);
   assert.equal(s.stats.sold, 14);
-  assert.ok(s.money > 0, '직원이 돈도 걷는다');
+  assert.ok(s.cash > 0, '돈은 돈 칸에 남는다');
 });
 
 test('황금 간판: 산악회가 식탁이 나는 대로 들어오고, 모두 대접하면 완성', () => {

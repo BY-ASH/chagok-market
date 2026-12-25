@@ -102,3 +102,5 @@ button:disabled { opacity: .5; }
 .skin img { width: 100%; max-width: 130px; aspect-ratio: 5 / 6; }
 .skin b { font-size: 14px; }
 .skin small { font-size: 11px; color: #8a6a52; }
+#bookButton em { position: absolute; top: -6px; right: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: #e8504a; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 24px; }
+#bookButton em:empty { display: none; }

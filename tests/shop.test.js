@@ -4,7 +4,7 @@ import { STAGE, newGame, withOwned, at, run, goBuy } from './helpers.js';
 import { available } from '../src/game/shop.js';
 import { machineTime, MACHINES, catchCount } from '../src/game/stations.js';
 
-test('구매는 20가지', () => assert.equal(STAGE.shop.length, 20));
+test('구매는 21가지', () => assert.equal(STAGE.shop.length, 21));
 
 test('돈이 모자라면 낸 만큼 저장, 마저 내면 구매', () => {
   const s = newGame(); s.money = 20; goBuy(s, 'carry1'); run(s, 3);

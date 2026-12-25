@@ -1,12 +1,16 @@
-import { COUNTERS, MACHINES, catchCount, give, groupOf, has, repeat, take } from './stations.js';
+import { COUNTERS, MACHINES, catchCount, faster, give, groupOf, has, repeat, take } from './stations.js';
 import { clean, feed, guestAt } from './hall.js';
 
 const EPS = 1e-9;
-const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2'];
+const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
 
 export function workerStats(state, stage) {
   const tier = has(state, 'crew') ? 1 : 0;
-  return { carry: stage.limits.worker[tier], speed: stage.limits.workerSpeed[tier] };
+  const up = (id) => state.levels[id] ?? 0;
+  return {
+    carry: stage.limits.worker[tier] + up('workCarry') * 3,
+    speed: stage.limits.workerSpeed[tier] * (1 + up('workSpeed') * (stage.levels.workSpeed.step / 100)),
+  };
 }
 
 function walk(worker, target, stats, dt) {
@@ -45,7 +49,8 @@ function gatherer(state, stage, worker, dt, { from, item, time, count, to, put }
   if (full) worker.job = 'unload';
   if (worker.job === 'load') {
     // 인부는 한 번에 더 많이 담는다
-    if (!walk(worker, from, stats, dt) || !wait(worker, stage.times[time], dt)) return;
+    const seconds = time === 'catch' ? faster(state, stage, 'catch', stage.times[time]) : stage.times[time];
+    if (!walk(worker, from, stats, dt) || !wait(worker, seconds, dt)) return;
     for (let i = 0; i < count * 2 && worker.carry.length < stats.carry; i++) worker.carry.push(item);
   } else if (walk(worker, to, stats, dt)) {
     unload(state, stage, worker, dt, put);
@@ -116,6 +121,10 @@ function act(state, stage, worker, dt, events) {
       from: places.tree.zone, item: 'wood', time: 'chop', count: 1, to: places.oven.wood,
       put: () => { if (state.wood >= max) return false; worker.carry.pop(); state.wood += 1; return true; },
     });
+  } else if (worker.role === 'cashier') {
+    // 돈이 있으면 걷으러 가고, 없으면 돈 칸 옆에서 기다린다
+    const { zone } = places.cash;
+    walk(worker, state.cash ? zone : { x: zone.x, z: zone.z - 1.8 }, workerStats(state, stage), dt);
   } else if (worker.role === 'porter') {
     porter(state, stage, worker, dt);
   } else if (stage.tables) {
@@ -168,7 +177,7 @@ function cleaner(state, stage, worker, dt, events) {
     worker.seat = next < 0 ? null : next;
     worker.timer = 0;
   }
-  if (worker.seat === null) { walk(worker, stage.stations.cash.zone, stats, dt); return; }
+  if (worker.seat === null) { walk(worker, stage.stations.counter.out, stats, dt); return; }
   if (walk(worker, stage.tables[worker.seat], stats, dt) && wait(worker, stage.times.clean, dt)) clean(state, state.tables[worker.seat], events);
 }
 
@@ -181,13 +190,14 @@ const BELTS = [
 ];
 
 function belts(state, stage, dt) {
-  state.beltTimer = repeat(state.beltTimer, dt, stage.times.belt, () => {
+  const load = 1 + state.levels.beltLoad;
+  state.beltTimer = repeat(state.beltTimer, dt, faster(state, stage, 'beltSpeed', stage.times.belt), () => {
     let moved = false;
     for (const { id, from, to, keep } of BELTS) {
       if (!has(state, id)) continue;
       const source = state.stations[from].out;
       const target = state.stations[to].in;
-      if (source.length > keep && target.length < stage.limits.pile) { target.push(source.shift()); moved = true; }
+      for (let i = 0; i < load && source.length > keep && target.length < stage.limits.pile; i++) { target.push(source.shift()); moved = true; }
     }
     return moved;
   });

@@ -38,7 +38,7 @@ test('도시락 점원과 컨베이어4', () => {
   run(s, 12);
   assert.equal(s.customers.length, 0);
   assert.equal(s.stations.packer.out.length, 0);
-  assert.ok(s.money > 0, '점원이 돈을 걷는다');
+  assert.ok(s.cash > 0, '판 돈은 돈 칸에 쌓인다');
 });
 
 test('빨리 주면 덤 20%, 오래 기다리게 하면 없음', () => {

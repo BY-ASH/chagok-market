@@ -66,10 +66,10 @@ test('스킨: 6가지 이상, 이름과 모양이 다르고, 모르는 값은 �
 
 test('강화 카드: 지금 값과 다음 값, 값', () => {
   const s = newGame(); s.levels.carry = 1; s.levels.value = 2;
-  assert.deepEqual(levelInfo(s, fish, 'carry'), { at: 1, max: 5, now: '12개', next: '14개', cost: 200 });
-  assert.deepEqual(levelInfo(s, fish, 'value'), { at: 2, max: 5, now: '+12%', next: '+18%', cost: 1200 });
-  s.levels.move = 5;
-  assert.deepEqual(levelInfo(s, fish, 'move'), { at: 5, max: 5, now: '+25%', next: null, cost: undefined });
+  assert.deepEqual(levelInfo(s, fish, 'carry'), { at: 1, max: 8, now: '12개', next: '14개', cost: 100 });
+  assert.deepEqual(levelInfo(s, fish, 'value'), { at: 2, max: 8, now: '+12%', next: '+18%', cost: 420 });
+  s.levels.move = 8;
+  assert.deepEqual(levelInfo(s, fish, 'move'), { at: 8, max: 8, now: '+40%', next: null, cost: undefined });
 });
 
 test('일꾼 일마다 그림과 설명이 있다', () => {

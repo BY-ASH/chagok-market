@@ -79,10 +79,10 @@ test('주문은 가게가 커질수록 많아진다', () => {
   }
 });
 
-test('돈 더미를 밟으면 money, 점원이 있으면 알아서 걷는다', () => {
+test('돈 더미를 밟으면 money, 수금원이 있으면 알아서 걷는다', () => {
   const s = newGame(); s.cash = 20; at(s, cash.zone); run(s, 0.2);
   assert.equal(s.money, 20);
-  const t = withOwned('clerk'); t.cash = 30; run(t, 12);
+  const t = withOwned('cashier'); t.cash = 30; run(t, 12);
   assert.ok(t.money >= 30);
 });
 
