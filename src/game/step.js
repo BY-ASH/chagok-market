@@ -4,6 +4,7 @@ import { updateShop } from './shop.js';
 import { updateWorkers } from './workers.js';
 import { updateSkill } from './skill.js';
 import { skillActive } from './stations.js';
+import { boost } from './boost.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const MAX_DT = 0.1;
@@ -13,7 +14,7 @@ function movePlayer(state, stage, { dx, dz }, dt) {
   const length = Math.hypot(dx, dz);
   if (!length) return;
   const base = state.owned.includes('shoes') ? stage.fastSpeed : stage.speed;
-  const speed = base * (1 + state.levels.move * 0.05) * (skillActive(state, 'dash') ? stage.skills.dash.factor : 1);
+  const speed = base * boost(state).walk * (skillActive(state, 'dash') ? stage.skills.dash.factor : 1);
   const scale = (speed * dt) / Math.max(1, length);
   const { bounds } = stage;
   const p = state.player;

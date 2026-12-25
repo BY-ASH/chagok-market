@@ -34,8 +34,8 @@ test('나무꾼이 장작을 채운다', () => {
 test('컨베이어 1과 3', () => {
   const s = alone('season', 'belt1'); s.stations.cutter.out = many('cut', 12); run(s, 5);
   assert.equal(s.stations.cutter.out.length, 0);
-  const t = alone('packer', 'belt3'); t.stations.oven.out = many('grill', 40); run(t, 20);
-  assert.equal(t.stations.oven.out.length, 15);
+  const t = alone('packer', 'belt3'); t.stations.oven.out = many('grill', 40); t.customers = []; t.arrive = -999; run(t, 20);
+  assert.equal(t.stations.oven.out.length, 30, '도시락 손님이 없으면 여유분 10개만 가져간다');
 });
 
 test('꽉 찬 곳 앞의 인부는 3초 뒤 버린다', () => {

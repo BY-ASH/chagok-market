@@ -1,9 +1,5 @@
 import { zone, machine } from './spot.js';
-
-// 강화 값: 처음은 싸서 자주 올리고, 갈수록 비싸진다
-const ladder = (base, steps) => [1, 2, 3.5, 5.5, 8, 12, 17, 24].slice(0, steps).map((times) => Math.round(base * times));
-const BELT_IDS = ['belt1', 'belt2', 'belt3', 'belt4'];
-const WORKER_IDS = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
+import { LEVELS } from './levels.js';
 
 const theme = {
   title: '차곡상회',
@@ -104,22 +100,7 @@ export const STAGE = {
   // 찜한 물건의 돈을 내는 칸
   pads: [zone(-2.8, 0.8), zone(-0.4, 0.9), zone(2, 0.8)],
   // 반복 강화: 값은 단계마다 오른다
-  // group: 장부에서 묶어 보여 주는 갈래. step: 한 단계에 오르는 %. needs: 이 중 하나를 사야 열린다
-  levels: {
-    move: { group: '나', icon: '👟', name: '걸음 빠르기', does: '내가 더 빨리 걸어요', step: 5, costs: ladder(60, 8) },
-    carry: { group: '나', icon: '🎒', name: '짐 주머니', does: '내가 한 번에 더 많이 들어요', costs: ladder(50, 8) },
-    catch: { group: '시설', icon: '🎣', name: '낚시 솜씨', does: '낚시터에서 더 빨리 잡아요', step: 15, costs: ladder(40, 8) },
-    cut: { group: '시설', icon: '🔪', name: '손질기', does: '생선을 더 빨리 손질해요', step: 15, costs: ladder(40, 8) },
-    season: { group: '시설', icon: '🧂', name: '양념대', does: '양념을 더 빨리 해요', step: 15, costs: ladder(80, 8), needs: ['season'] },
-    grill: { group: '시설', icon: '🔥', name: '화덕', does: '더 빨리 구워요', step: 12, costs: ladder(60, 8) },
-    pack: { group: '시설', icon: '🎁', name: '포장대', does: '도시락을 더 빨리 싸요', step: 15, costs: ladder(150, 8), needs: ['packer'] },
-    beltSpeed: { group: '컨베이어', icon: '⏩', name: '컨베이어 속도', does: '벨트가 더 빨리 흘러요', step: 25, costs: ladder(100, 8), needs: BELT_IDS },
-    beltLoad: { group: '컨베이어', icon: '📦', name: '컨베이어 양', does: '한 번에 더 많이 실어요', costs: ladder(200, 6), needs: BELT_IDS },
-    workSpeed: { group: '일꾼', icon: '🏃', name: '일꾼 걸음', does: '일꾼이 더 빨리 다녀요', step: 8, costs: ladder(80, 8), needs: WORKER_IDS },
-    workCarry: { group: '일꾼', icon: '🧺', name: '일꾼 짐', does: '일꾼이 한 번에 더 많이 들어요', costs: ladder(100, 8), needs: WORKER_IDS },
-    value: { group: '가게', icon: '💰', name: '음식 값', does: '파는 음식 값이 올라요', step: 6, costs: ladder(120, 8) },
-    arrive: { group: '가게', icon: '📣', name: '가게 홍보', does: '손님이 더 자주 와요', step: 8, costs: ladder(100, 6) },
-  },
+  levels: LEVELS,
   forks: {
     at: 6, cost: 500,
     charcoal: { name: '참숯 화덕', about: '모든 음식 값 +15%' },

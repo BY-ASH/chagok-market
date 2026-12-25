@@ -17,6 +17,12 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
   const banner = $('#banner');
   let dismissed = alreadyDone; // 이미 본 완료 화면은 다시 띄우지 않는다
   let bannerTimer = 0;
+  function showBanner(text) {
+    set(banner, text);
+    banner.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { banner.hidden = true; }, 2200);
+  }
 
   const toggles = [['#sound', 'sound', '효과음'], ['#music', 'music', '음악'], ['#vibrate', 'vibrate', '진동']];
   const paint = () => { for (const [id, key, label] of toggles) set($(id), `${label} ${settings[key] ? '켬' : '끔'}`); };
@@ -26,7 +32,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
   paint();
 
   $('#gear').addEventListener('click', () => { menu.hidden = false; });
-  const book = createBook(root, stage, { state: current, act, look, onLook });
+  const book = createBook(root, stage, { state: current, act, look, onLook, notify: (text) => showBanner(text) });
   $('#close').addEventListener('click', () => { menu.hidden = true; });
   $('#full').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -95,12 +101,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
     takeSkill() { const was = pressed; pressed = false; return was; },
     // 화면이 열려 있는 동안에는 시간이 흐르지 않는다
     get choosing() { return book.open || [home, map, howto, menu].some((screen) => !screen.hidden); },
-    banner(text) {
-      set(banner, text);
-      banner.hidden = false;
-      clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => { banner.hidden = true; }, 2200);
-    },
+    banner: showBanner,
     // edge: 화살표가 화면 밖일 때 가장자리 위치 {x, y, angle}, 안이면 null
     sync(state, edge) {
       set($('#money'), `$${state.money}`);

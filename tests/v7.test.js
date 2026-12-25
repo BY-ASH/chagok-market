@@ -17,77 +17,72 @@ const spec = (id) => MACHINES.find((m) => m.id === id);
 const rich = (s) => { s.money = 1e6; return s; };
 const up = (s, id, times = 1, stage = fish) => { for (let i = 0; i < times; i++) act(s, stage, { type: 'level', id }); };
 
-test('강화는 종류가 많고 여러 단계: 처음은 싸고 점점 비싸진다', () => {
+test('강화는 캐릭터·시설·일꾼 3종류, 9단계, 3단계마다 특별 보너스', () => {
   for (const stage of [fish, meat]) {
-    const list = Object.entries(stage.levels);
-    assert.ok(list.length >= 12, `${list.length}`);
-    for (const [id, level] of list) {
-      assert.ok(level.costs.length >= 6, id);
-      assert.ok(level.costs[0] <= 200, `${id} 처음 값`);
+    assert.deepEqual(Object.values(stage.levels).map((l) => l.name), ['캐릭터', '시설', '일꾼']);
+    for (const [id, level] of Object.entries(stage.levels)) {
+      assert.equal(level.costs.length, 9, id);
+      assert.ok(level.costs[0] <= 100, `${id} 처음 값`);
       assert.ok(level.costs.every((c, i) => !i || c > level.costs[i - 1]), id);
-      assert.ok(level.name && level.icon && level.does, id);
+      assert.deepEqual(level.perks.map((p) => p.at), [3, 6, 9], id);
+      assert.ok(level.perks.every((p) => p.name && p.text), id);
     }
   }
 });
 
-test('시설 강화: 손질·굽기·낚시가 단계마다 빨라진다', () => {
+test('캐릭터: 걸음과 짐, 3단계 큰손, 9단계 모으기 2배', () => {
   const s = rich(newGame());
-  const cut = machineTime(s, fish, spec('cutter'));
-  up(s, 'cut', 2);
-  assert.ok(Math.abs(machineTime(s, fish, spec('cutter')) - cut / 1.3) < 1e-9);
-  const grill = machineTime(s, fish, spec('oven'));
-  up(s, 'grill');
-  assert.ok(machineTime(s, fish, spec('oven')) < grill);
-  const a = newGame(); at(a, fish.stations.fishing.zone); run(a, 1.5);
-  const b = rich(newGame()); up(b, 'catch', 6); at(b, fish.stations.fishing.zone); run(b, 1.5);
-  assert.ok(b.player.carry.length > a.player.carry.length);
+  up(s, 'me', 2); assert.equal(carryLimit(s, fish), 14);
+  up(s, 'me'); assert.equal(carryLimit(s, fish), 26);
+  const a = rich(newGame()); up(a, 'me', 8); at(a, fish.stations.fishing.zone); run(a, 1.5);
+  const b = rich(newGame()); up(b, 'me', 9); at(b, fish.stations.fishing.zone); run(b, 1.5);
+  assert.ok(b.player.carry.length >= a.player.carry.length * 1.6);
 });
 
-test('일꾼 강화: 걸음과 짐이 늘어난다', () => {
+test('시설: 기계와 컨베이어가 함께 빨라지고, 3단계부터 벨트가 더 싣는다', () => {
+  const s = rich(newGame());
+  const before = machineTime(s, fish, spec('cutter'));
+  up(s, 'facility', 2);
+  assert.ok(Math.abs(machineTime(s, fish, spec('cutter')) - before / 1.2) < 1e-9);
+  const moved = (facility) => {
+    const t = withOwned('season', 'belt1'); t.levels.facility = facility; t.arrive = -999;
+    t.stations.cutter.out = many('cut', 60); t.stations.season.out = many('sea', 60);
+    for (let i = 0; i < 20; i++) step(t, fish, { dx: 0, dz: 0 }, 0.1);
+    return 60 - t.stations.cutter.out.length;
+  };
+  assert.ok(moved(3) >= moved(0) * 2.2);
+});
+
+test('일꾼: 걸음과 짐, 일꾼이 있어야 열린다', () => {
+  const none = rich(newGame());
+  assert.equal(levelOpen(none, fish, 'staff'), false);
+  assert.equal(act(none, fish, { type: 'level', id: 'staff' }), false);
   const s = rich(withOwned('porter'));
   const before = workerStats(s, fish);
-  up(s, 'workSpeed', 2); up(s, 'workCarry', 2);
-  const after = workerStats(s, fish);
-  assert.equal(after.carry, before.carry + 6);
-  assert.ok(after.speed > before.speed * 1.15);
+  up(s, 'staff', 3);
+  assert.equal(workerStats(s, fish).carry, before.carry + 19);
+  assert.ok(workerStats(s, fish).speed > before.speed * 1.15);
 });
 
-test('컨베이어는 속도와 양을 더 올린다', () => {
-  const moved = (levels) => {
-    const s = withOwned('season', 'belt1'); Object.assign(s.levels, levels); s.arrive = -999;
-    s.stations.cutter.out = many('cut', 60); s.stations.season.out = many('sea', 60);
-    for (let i = 0; i < 20; i++) step(s, fish, { dx: 0, dz: 0 }, 0.1);
-    return 60 - s.stations.cutter.out.length;
-  };
-  const base = moved({});
-  assert.ok(moved({ beltSpeed: 4 }) >= base * 1.8);
-  assert.ok(moved({ beltLoad: 2 }) >= base * 2.5);
-});
-
-test('아직 없는 시설의 강화는 잠겨 있다', () => {
-  const s = rich(newGame());
-  for (const id of ['season', 'pack', 'beltSpeed', 'beltLoad', 'workSpeed', 'workCarry']) {
-    assert.equal(levelOpen(s, fish, id), false, id);
-    assert.equal(act(s, fish, { type: 'level', id }), false, id);
-  }
-  s.owned = ['season', 'belt1', 'porter'];
-  for (const id of ['season', 'beltSpeed', 'workCarry']) assert.equal(levelOpen(s, fish, id), true, id);
-});
-
-test('지금 올릴 수 있는 강화 수를 센다', () => {
+test('강화 카드: 지금 값, 다음 값, 다음 특별 보너스', () => {
   const s = newGame();
   assert.equal(affordable(s, fish), 0);
-  s.money = 45;
+  s.money = 100;
   assert.ok(affordable(s, fish) >= 1);
-  assert.equal(levelInfo(s, fish, 'cut').next, '+15%');
+  const info = levelInfo(s, fish, 'me');
+  assert.deepEqual([info.now, info.next, info.perk.name], ['걸음 +0% · 짐 10개', '걸음 +4% · 짐 12개', '큰손']);
+  s.levels.me = 9;
+  assert.equal(levelInfo(s, fish, 'me').perk, undefined);
 });
 
-test('높은 강화 단계도 저장된다', () => {
+test('예전 저장의 강화는 새 3가지로 옮겨지고 가게는 그대로다', () => {
   const s = rich(withOwned('porter'));
-  up(s, 'move', 8); up(s, 'workCarry', 8); up(s, 'carry', 8);
-  s.player.carry = many('fish', carryLimit(s, fish));
-  const r = deserialize(serialize(s, fish), fish);
-  assert.deepEqual([r.levels.move, r.levels.workCarry, r.player.carry.length], [8, 8, s.player.carry.length]);
+  const old = JSON.parse(serialize(s, fish));
+  old.levels = { move: 2, carry: 5, value: 4, catch: 3, beltLoad: 6, workCarry: 8 };
+  old.carry = many('fish', 22);
+  const r = deserialize(JSON.stringify(old), fish);
+  assert.deepEqual(r.levels, { me: 5, facility: 6, staff: 8 });
+  assert.equal(r.player.carry.length, 22);
 });
 
 test('점원이 있어도 돈은 밟거나 수금원이 걷는다', () => {

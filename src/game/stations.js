@@ -1,3 +1,5 @@
+import { boost } from './boost.js';
+
 const EPS = 1e-9;
 
 export const groupOf = (item) => (item === 'seagrill' ? 'grill' : item === 'seabox' ? 'box' : item);
@@ -23,16 +25,13 @@ const bigFire = (state) => has(state, 'wood') && state.wood > 0;
 
 export const carryLimit = (state, stage) => {
   const tiers = stage?.limits.carry ?? [10, 20, 35, 50];
-  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length] + state.levels.carry * 2;
+  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length] + boost(state).carry;
 };
-
-// 강화한 만큼 시간이 준다. 시설 시간 이름과 강화 이름이 같다 (양념·포장·굽기·손질)
-export const faster = (state, stage, id, seconds) => seconds / (1 + (state.levels[id] ?? 0) * (stage.levels[id]?.step ?? 0) / 100);
 
 export const catchCount = (state) => (has(state, 'spear') ? 5 : 1);
 
 export function machineTime(state, stage, { id, time }) {
-  let seconds = faster(state, stage, time, stage.times[time]);
+  let seconds = stage.times[time] / boost(state).machine;
   if (has(state, 'speed')) seconds /= 1.5;
   if (id === 'oven' && bigFire(state)) seconds /= 2;
   if (id === 'oven' && state.fork === 'turbo') seconds /= 2;
@@ -134,7 +133,7 @@ function gather(state, stage, dt, events, { station, item, time, count }) {
   const spot = state.stations[station];
   const limit = carryLimit(state, stage);
   if (!inZone(player, stage.stations[station].zone) || !canHold(player.carry, item, limit)) { spot.timer = 0; return; }
-  const seconds = time === 'catch' ? faster(state, stage, 'catch', stage.times[time]) : stage.times[time];
+  const seconds = stage.times[time] / boost(state).gather;
   spot.timer += dt;
   while (spot.timer >= seconds - EPS) {
     spot.timer -= seconds;

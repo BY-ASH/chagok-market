@@ -11,6 +11,7 @@ import { readSkin } from '../data/skins.js';
 import { nextHint } from '../game/hint.js';
 import { available, remaining } from '../game/shop.js';
 import { COUNTERS } from '../game/stations.js';
+import { boost } from '../game/boost.js';
 import { tableCount } from '../game/hall.js';
 import { workerStats } from '../game/workers.js';
 
@@ -97,8 +98,9 @@ export function createView(canvas, stage, style = {}) {
       r.left = state.owned.includes(r.id) && (count || r.before > count) ? 1.2 : r.left - dt;
       r.before = count;
       // 강화한 만큼 더 빨리, 더 많이 실려 간다
-      const shown = 3 + state.levels.beltLoad;
-      const speed = 0.45 * (1 + state.levels.beltSpeed * 0.25);
+      const { load, machine } = boost(state);
+      const shown = 2 + load * 2;
+      const speed = 0.45 * machine;
       r.items.forEach((mesh, i) => {
         mesh.visible = r.left > 0 && i < shown;
         if (mesh.visible) mesh.position.copy(curves[r.id].getPointAt((time * speed + i / shown) % 1));

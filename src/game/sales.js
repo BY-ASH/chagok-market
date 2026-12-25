@@ -1,6 +1,7 @@
 import { random } from './state.js';
 import { COUNTERS, has, inZone, repeat, skillActive } from './stations.js';
 import { updateHall } from './hall.js';
+import { boost } from './boost.js';
 
 const EPS = 1e-9;
 const LOOKS = 5;
@@ -8,7 +9,7 @@ const VIP_RATE = 0.08;
 
 // 판매가, 강화, 화덕, 손님 부르기를 모두 반영한 값
 function valueOf(state, stage, item, customer) {
-  const rate = stage.prices_modes[state.price].value * (1 + state.levels.value * stage.levels.value.step / 100)
+  const rate = stage.prices_modes[state.price].value * boost(state).value
     * (state.fork === 'charcoal' ? 1.15 : 1) * (skillActive(state, 'call') ? stage.skills.call.factor : 1);
   return Math.round(stage.prices[item] * rate) * (customer.vip ? 2 : 1);
 }
@@ -28,7 +29,7 @@ function arrive(state, stage, dt) {
     && state.customers.filter((customer) => customer.want === c.want).length < stage.limits.queue).map((c) => c.want);
   if (!open.length) { state.arrive = 0; return; }
   state.arrive += dt;
-  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1) / (1 + state.levels.arrive * stage.levels.arrive.step / 100);
+  const pace = stage.prices_modes[state.price].arrive * (skillActive(state, 'call') ? 1 / 3 : 1) / boost(state).arrive;
   if (state.arrive < stage.times.arrive * pace - EPS) return;
   state.arrive = 0;
   const order = newOrder(state, stage);

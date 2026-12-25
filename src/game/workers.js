@@ -1,16 +1,14 @@
-import { COUNTERS, MACHINES, catchCount, faster, give, groupOf, has, repeat, take } from './stations.js';
+import { COUNTERS, MACHINES, catchCount, give, groupOf, has, repeat, take } from './stations.js';
 import { clean, feed, guestAt } from './hall.js';
+import { boost } from './boost.js';
 
 const EPS = 1e-9;
 const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
 
 export function workerStats(state, stage) {
   const tier = has(state, 'crew') ? 1 : 0;
-  const up = (id) => state.levels[id] ?? 0;
-  return {
-    carry: stage.limits.worker[tier] + up('workCarry') * 3,
-    speed: stage.limits.workerSpeed[tier] * (1 + up('workSpeed') * (stage.levels.workSpeed.step / 100)),
-  };
+  const up = boost(state);
+  return { carry: stage.limits.worker[tier] + up.workCarry, speed: stage.limits.workerSpeed[tier] * up.workSpeed };
 }
 
 function walk(worker, target, stats, dt) {
@@ -49,13 +47,22 @@ function gatherer(state, stage, worker, dt, { from, item, time, count, to, put }
   if (full) worker.job = 'unload';
   if (worker.job === 'load') {
     // 인부는 한 번에 더 많이 담는다
-    const seconds = time === 'catch' ? faster(state, stage, 'catch', stage.times[time]) : stage.times[time];
+    const seconds = stage.times[time] / boost(state).gather;
     if (!walk(worker, from, stats, dt) || !wait(worker, seconds, dt)) return;
     for (let i = 0; i < count * 2 && worker.carry.length < stats.carry; i++) worker.carry.push(item);
   } else if (walk(worker, to, stats, dt)) {
     unload(state, stage, worker, dt, put);
   }
 }
+
+// 아직 음식을 못 받은 손님이 시킨 수 (자리를 기다리는 단체 손님도)
+const waiting = (state, want) => [...state.customers, ...state.pending]
+  .filter((c) => c.want === want && c.eat === undefined).reduce((sum, c) => sum + c.qty, 0);
+// 구이 손님이 기다리면 판매대에 모자란 만큼은 화덕에 남겨 둔다 (끝없이 쌓아 두지는 않게 40개까지)
+const grillReserve = (state, keep = 0) => Math.max(keep, Math.min(40, waiting(state, 'grill')) - state.stations.counter.in.length);
+// 도시락은 기다리는 만큼에 여유 10개까지만 만든다
+const boxRoom = (state) => waiting(state, 'box') + 10
+  - state.stations.packer.in.length - state.stations.packer.out.length - state.stations.boxCounter.in.length;
 
 // 운반원이 맡는 길 (위에서부터 급한 순서). 컨베이어가 맡은 길은 건너뛴다
 function routes(state, stage) {
@@ -68,7 +75,10 @@ function routes(state, stage) {
   const list = [];
   if (has(state, 'packer') && !has(state, 'belt4')) list.push(counter('packer', 'boxCounter', max));
   list.push(counter('oven', 'counter', has(state, 'packer') ? 20 : max));
-  if (has(state, 'packer') && !has(state, 'belt3')) list.push(machine('oven', 'packer'));
+  if (has(state, 'packer') && !has(state, 'belt3')) {
+    const spare = Math.min(boxRoom(state), stations.oven.out.length - grillReserve(state));
+    if (spare > 0) list.push({ ...machine('oven', 'packer'), room: Math.min(spare, max - stations.packer.in.length) });
+  }
   list.push(counter('oven', 'counter', max));
   if (has(state, 'season')) {
     if (!has(state, 'belt2')) list.push(machine('season', 'oven'));
@@ -190,14 +200,17 @@ const BELTS = [
 ];
 
 function belts(state, stage, dt) {
-  const load = 1 + state.levels.beltLoad;
-  state.beltTimer = repeat(state.beltTimer, dt, faster(state, stage, 'beltSpeed', stage.times.belt), () => {
+  const { load, machine: speed } = boost(state);
+  const interval = stage.times.belt / speed;
+  state.beltTimer = repeat(state.beltTimer, dt, interval, () => {
     let moved = false;
     for (const { id, from, to, keep } of BELTS) {
       if (!has(state, id)) continue;
       const source = state.stations[from].out;
       const target = state.stations[to].in;
-      for (let i = 0; i < load && source.length > keep && target.length < stage.limits.pile; i++) { target.push(source.shift()); moved = true; }
+      const toPacker = to === 'packer';
+      const spare = () => source.length > (toPacker ? grillReserve(state, keep) : keep) && (!toPacker || boxRoom(state) > 0);
+      for (let i = 0; i < load && spare() && target.length < stage.limits.pile; i++) { target.push(source.shift()); moved = true; }
     }
     return moved;
   });

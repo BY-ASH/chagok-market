@@ -119,12 +119,4 @@ export const STAGE = {
     { role: 'cashier', name: '수금', icon: '💰', does: '돈 칸의 돈을 걸어가서 걷어 와요' },
   ],
   rush: { every: 45, qty: 40 },
-  levels: {
-    ...fish.levels,
-    catch: { ...fish.levels.catch, icon: '🍖', name: '창고 솜씨', does: '창고에서 더 빨리 꺼내요' },
-    cut: { ...fish.levels.cut, name: '손질대', does: '고기를 더 빨리 손질해요' },
-    season: { ...fish.levels.season, name: '숙성고', does: '더 빨리 숙성해요' },
-    grill: { ...fish.levels.grill, name: '숯불', does: '더 빨리 구워요' },
-    pack: { ...fish.levels.pack, icon: '🍱', name: '상차림대', does: '한상을 더 빨리 차려요' },
-  },
 };

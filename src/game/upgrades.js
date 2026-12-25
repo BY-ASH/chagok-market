@@ -1,13 +1,13 @@
 // 강화: 열렸는지, 지금 값과 다음 값, 살 수 있는 수
 import { carryLimit, has } from './stations.js';
 import { workerStats } from './workers.js';
+import { boost } from './boost.js';
 
-const percent = (state, stage, id, at) => `+${at * stage.levels[id].step}%`;
-const trial = (state, id, at) => ({ ...state, levels: { ...state.levels, [id]: at } });
+const percent = (times) => `+${Math.round((times - 1) * 100)}%`;
 const SHOW = {
-  carry: (state, stage, id, at) => `${carryLimit(trial(state, id, at), stage)}개`,
-  workCarry: (state, stage, id, at) => `${workerStats(trial(state, id, at), stage).carry}개`,
-  beltLoad: (state, stage, id, at) => `${1 + at}개씩`,
+  me: (s, stage) => `걸음 ${percent(boost(s).walk)} · 짐 ${carryLimit(s, stage)}개`,
+  facility: (s) => `속도 ${percent(boost(s).machine)} · 벨트 ${boost(s).load}개씩`,
+  staff: (s, stage) => `걸음 ${percent(boost(s).workSpeed)} · 짐 ${workerStats(s, stage).carry}개`,
 };
 
 export const levelOpen = (state, stage, id) => {
@@ -19,8 +19,8 @@ export function levelInfo(state, stage, id) {
   const { costs } = stage.levels[id];
   const at = state.levels[id];
   const max = costs.length;
-  const show = SHOW[id] ?? percent;
-  return { at, max, now: show(state, stage, id, at), next: at < max ? show(state, stage, id, at + 1) : null, cost: costs[at] };
+  const show = (level) => SHOW[id]({ ...state, levels: { ...state.levels, [id]: level } }, stage);
+  return { at, max, now: show(at), next: at < max ? show(at + 1) : null, cost: costs[at], perk: stage.levels[id].perks.find((p) => p.at > at) };
 }
 
 export const affordable = (state, stage) => Object.keys(stage.levels)
