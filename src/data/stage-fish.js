@@ -1,5 +1,32 @@
 const zone = (x, z, r = 1) => ({ x, z, r });
 
+const theme = {
+  items: {
+    fish: { shape: 'fish', body: 0x5b93c9, belly: 0xdcecf7 },
+    cut: { shape: 'fillet', body: 0xf29a92, belly: 0xffd9d2 },
+    sea: { shape: 'fillet', body: 0xc9473c, belly: 0xf08a6e },
+    grill: { shape: 'fish', body: 0xd9822b, belly: 0xf6c56a, seared: true },
+    seagrill: { shape: 'fish', body: 0xa8381f, belly: 0xd9702f, seared: true },
+    box: { shape: 'box', body: 0xd2a266, belly: 0xfff0cc },
+    seabox: { shape: 'box', body: 0xa8413a, belly: 0xffd76a },
+    wood: { shape: 'log', body: 0x8d5b38, belly: 0xe4bd8c },
+    bill: { shape: 'bill', body: 0x3fbf55, belly: 0xe3ffd9 },
+  },
+  pads: {
+    gather: '낚시', cutIn: '손질', cutOut: '받기', seasonIn: '양념', oven: '굽기', packIn: '포장',
+    take: '받기', sell: '판매', cash: '돈', trash: '버림', chop: '벌목', fuel: '장작',
+  },
+  tips: {
+    start: '화면을 끌어 낚시터로 가요',
+    raw: '손질대 [손질]에 생선을 내려놓아요',
+    cut: '화덕 [굽기]에 넣어요',
+    cooked: '판매대로 가져가요',
+    cash: '쌓인 돈을 밟아서 주워요',
+    takeCooked: '다 구워졌어요! [받기]',
+    takeCut: '손질 생선을 [받기]',
+  },
+};
+
 // [id, 이름, 가격, x, z]
 const shopList = [
   ['carry1', '큰 지게 20', 40, -2.4, 1.2],
@@ -30,6 +57,7 @@ const requiresOf = (i) => {
 
 export const STAGE = {
   id: 'fish',
+  theme,
   bounds: { minX: -7, maxX: 7, minZ: -11, maxZ: 7 },
   start: { x: -0.4, z: -1 },
   speed: 5,

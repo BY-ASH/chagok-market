@@ -69,14 +69,15 @@ export function nextHint(state, stage) {
 }
 
 // 처음 시작한 사람을 위한 짧은 안내
-export function tip(state) {
+export function tip(state, stage) {
+  const { tips } = stage.theme;
   if (state.owned.length || state.stats.sold >= 10) return '';
   const held = state.player.carry[0];
-  if (held === 'fish') return '손질대 [넣기]에 생선을 내려놓아요';
-  if (held === 'cut') return '화덕 [굽기]에 넣어요';
-  if (held) return '판매대로 가져가요';
-  if (state.cash) return '쌓인 돈을 밟아서 주워요';
-  if (state.stations.oven.out.length) return '다 구워졌어요! [받기]';
-  if (state.stations.cutter.out.length) return '손질 생선을 [받기]';
-  return '화면을 끌어 낚시터로 가요';
+  if (held === 'fish') return tips.raw;
+  if (held === 'cut') return tips.cut;
+  if (held) return tips.cooked;
+  if (state.cash) return tips.cash;
+  if (state.stations.oven.out.length) return tips.takeCooked;
+  if (state.stations.cutter.out.length) return tips.takeCut;
+  return tips.start;
 }

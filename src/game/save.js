@@ -8,12 +8,12 @@ const ITEMS = ['fish', 'cut', 'sea', ...SELLABLE, 'wood'];
 const WORKERS = ['fisher', 'porter', 'lumber', 'clerk'];
 const JOBS = ['load', 'unload', 'counter', 'oven', 'packer', 'season'];
 
-export function serialize(state) {
+export function serialize(state, stage) {
   const { money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng } = state;
   const stations = { counter: { in: state.stations.counter.in } };
   for (const id of PILES) stations[id] = { in: state.stations[id].in, out: state.stations[id].out };
   const workers = state.workers.map(({ role, x, z, carry, job }) => ({ role, x, z, carry, job }));
-  return JSON.stringify({ v: 2, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry });
+  return JSON.stringify({ v: 2, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry });
 }
 
 const count = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -29,7 +29,7 @@ export function deserialize(text, stage) {
     const max = stage.limits.pile;
     const workers = d.workers ?? [];
     const carried = stage.limits.carry.at(-1);
-    const ok = d.v === 2
+    const ok = d.v === 2 && (d.stage ?? 'fish') === stage.id
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
       && Array.isArray(d.owned) && pile(d.carry, ITEMS, carried)

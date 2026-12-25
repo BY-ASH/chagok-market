@@ -1,0 +1,18 @@
+// 스테이지 목록. data가 있는 것만 플레이할 수 있다
+import { STAGE as fish } from './stage-fish.js';
+
+const list = [
+  ['fish', '생선 가게', '🐟', fish],
+  ['meat', '고기 식당', '🍖'],
+  ['gem', '보석 공방', '💎'],
+  ['bakery', '빵집', '🍞'],
+  ['juice', '과일 주스', '🍊'],
+  ['cheese', '치즈 목장', '🧀'],
+  ['honey', '꿀 상점', '🍯'],
+  ['wood', '목공방', '🔨'],
+  ['spa', '온천 찻집', '🍵'],
+  ['market', '별빛 야시장', '🌟'],
+];
+
+export const STAGES = list.map(([id, name, icon, data], i) => ({ id, number: i + 1, name, icon, data: data ?? null }));
+export const stageById = (id) => STAGES.find((stage) => stage.id === id);
