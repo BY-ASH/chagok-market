@@ -7,7 +7,7 @@ const alone = (...ids) => { const s = withOwned(...ids); s.player.x = STAGE.boun
 
 test('인부는 10개, 업그레이드하면 25개에 더 빠르다', () => {
   assert.deepEqual(workerStats(withOwned(), STAGE), { carry: 10, speed: 3 });
-  assert.deepEqual(workerStats(withOwned('crew'), STAGE), { carry: 25, speed: 4.5 });
+  assert.deepEqual(workerStats({ ...withOwned(), levels: { me: 0, facility: 0, staff: 1 } }, STAGE), { carry: 25, speed: 4.5 });
 });
 
 test('낚시꾼이 혼자 손질대를 채운다', () => {

@@ -461,5 +461,25 @@ export function createView(canvas, stage, style = {}) {
     return { x: width / 2 + dx * scale, y: height / 2 + dy * scale, angle: Math.atan2(dy, dx) };
   }
 
-  return { sync, resize, info: () => ({ ...renderer.info.render }), spotlight(x, z) { spotlight = { x, z, left: 1.4 }; } };
+  // 화면에서 누른 곳이 마당의 어디인지, 그리고 그 자리에 고리 표시
+  const ray = new THREE.Raycaster();
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hit = new THREE.Vector3();
+  function ground(clientX, clientY) {
+    const box = canvas.getBoundingClientRect();
+    ray.setFromCamera({ x: ((clientX - box.left) / box.width) * 2 - 1, y: 1 - ((clientY - box.top) / box.height) * 2 }, camera);
+    return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+  const flag = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+  flag.rotation.x = -Math.PI / 2;
+  flag.visible = false;
+  scene.add(flag);
+  function marker(target) {
+    flag.visible = Boolean(target);
+    if (!target) return;
+    flag.position.set(target.x, 0.06, target.z);
+    flag.scale.setScalar(1 + Math.sin(time * 8) * 0.1);
+  }
+
+  return { sync, resize, ground, marker, info: () => ({ ...renderer.info.render }), spotlight(x, z) { spotlight = { x, z, left: 1.4 }; } };
 }

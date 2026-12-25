@@ -7,12 +7,14 @@ export function joystickVector(start, now, radius = 60) {
   return { dx: x * scale, dz: y * scale };
 }
 
+import { isTap } from './walk.js';
+
 const KEYS = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 };
 
-export function createJoystick(element) {
+export function createJoystick(element, onTap = () => {}) {
   const ring = document.createElement('div');
   ring.className = 'stick';
   ring.append(document.createElement('i'));
@@ -32,7 +34,7 @@ export function createJoystick(element) {
   element.addEventListener('pointerdown', (e) => {
     if (id !== null || !e.isPrimary || e.button > 0) return; // 첫 손가락만 따른다
     id = e.pointerId;
-    start = { x: e.clientX, y: e.clientY };
+    start = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     element.setPointerCapture(id);
     Object.assign(ring.style, { display: 'block', left: `${start.x}px`, top: `${start.y}px` });
     ring.firstChild.style.transform = 'translate(0, 0)';
@@ -42,7 +44,13 @@ export function createJoystick(element) {
     drag = joystickVector(start, { x: e.clientX, y: e.clientY });
     ring.firstChild.style.transform = `translate(${drag.dx * 40}px, ${drag.dz * 40}px)`;
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  element.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== id) return;
+    const end = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (isTap(start, end)) onTap(end);
+    stop();
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
     element.addEventListener(type, (e) => { if (e.pointerId === id) stop(); });
   }
   window.addEventListener('keydown', (e) => { if (KEYS[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { held.add(e.code); e.preventDefault(); } });

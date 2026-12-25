@@ -46,11 +46,6 @@ const actions = {
     state.levels[id] += 1;
     return true;
   },
-  fork(state, stage, { id }) {
-    if (state.fork || !stage.forks[id]?.name || state.owned.length < stage.forks.at || !pay(state, stage.forks.cost)) return false;
-    state.fork = id;
-    return true;
-  },
   hire(state, stage) {
     if (!pay(state, stage.hire[state.hired])) return false;
     state.hired += 1;

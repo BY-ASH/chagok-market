@@ -113,7 +113,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       if (!goal) { set($('#goalText'), '📒 장부에서 살 것을 찜해요'); $('#goalBar').style.width = '0'; }
       if (goal) {
         const left = remaining(state, goal);
-        set($('#goalText'), `다음: ${goal.name} $${left}`);
+        set($('#goalText'), affordable(state, stage) ? '⬆ 장부에서 강화할 수 있어요!' : `다음: ${goal.name} $${left}`);
         $('#goalBar').style.width = `${Math.min(100, (state.money / left) * 100)}%`;
       }
       const { active, cooldown } = state.skill;

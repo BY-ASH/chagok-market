@@ -34,16 +34,14 @@ const bigFire = (state) => has(state, 'wood') && state.wood > 0;
 
 export const carryLimit = (state, stage) => {
   const tiers = stage?.limits.carry ?? [10, 20, 35, 50];
-  return tiers[['carry1', 'carry2', 'carry3'].filter((id) => has(state, id)).length] + boost(state).carry;
+  return tiers[state.levels.me];
 };
 
-export const catchCount = (state) => (has(state, 'spear') ? 5 : 1);
+export const catchCount = (state) => boost(state).catch;
 
 export function machineTime(state, stage, { id, time }) {
   let seconds = stage.times[time] / boost(state).machine;
-  if (has(state, 'speed')) seconds /= 1.5;
   if (id === 'oven' && bigFire(state)) seconds /= 2;
-  if (id === 'oven' && state.fork === 'turbo') seconds /= 2;
   return seconds;
 }
 
@@ -174,7 +172,7 @@ function gather(state, stage, dt, events, { station, item, time, count }) {
   const spot = state.stations[station];
   const limit = carryLimit(state, stage);
   if (!inZone(player, stage.stations[station].zone) || !canHold(player.carry, item, limit)) { spot.timer = 0; return; }
-  const seconds = stage.times[time] / boost(state).gather;
+  const seconds = stage.times[time];
   spot.timer += dt;
   while (spot.timer >= seconds - EPS) {
     spot.timer -= seconds;

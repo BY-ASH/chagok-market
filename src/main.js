@@ -9,6 +9,7 @@ import { readStyle } from './data/styles.js';
 import { readSkin } from './data/skins.js';
 import { createView } from './render/view.js';
 import { createJoystick } from './ui/joystick.js';
+import { createWalker } from './ui/walk.js';
 import { createHud } from './ui/hud.js';
 import { createAudio } from './audio.js';
 
@@ -44,7 +45,11 @@ function start() {
   // 꾸미기를 바꾸고 다시 열었으면 처음 화면은 건너뛴다
   let skipHome = false;
   try { skipHome = sessionStorage.getItem(SKIP) === '1'; sessionStorage.removeItem(SKIP); } catch { /* 처음 화면 */ }
-  const stick = createJoystick(document.getElementById('pad'));
+  const walker = createWalker();
+  const stick = createJoystick(document.getElementById('pad'), ({ x, y }) => {
+    const point = view.ground(x, y);
+    if (point) walker.to(point);
+  });
   const audio = createAudio(settings);
   const hud = createHud(document.getElementById('hud'), STAGE, {
     settings,
@@ -126,7 +131,8 @@ function start() {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     requestAnimationFrame(frame); // 먼저 예약해 두면 한 번 오류가 나도 멈추지 않는다
-    tick(dt, stick.read());
+    tick(dt, walker.read(state.player, stick.read(), dt));
+    view.marker(walker.target);
   }
   requestAnimationFrame(frame);
 }

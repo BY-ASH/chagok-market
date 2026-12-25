@@ -14,7 +14,14 @@ export const available = (state, stage) => state.pins.flatMap((id, slot) => {
   return item && !state.owned.includes(id) ? [{ ...item, zone: stage.pads[slot] }] : [];
 });
 
-export const remaining = (state, item) => item.price - (state.paid[item.id] ?? 0);
+// 하나 살 때마다 다음 것들이 비싸진다 (뒤로 갈수록 쉬워지지 않게)
+// rise: [개수에 비례, 개수의 제곱에 비례]. 스테이지마다 수입이 느는 속도가 달라 따로 정한다
+export const cost = (state, item) => {
+  const [step, curve] = state.rise;
+  const n = state.owned.length;
+  return Math.round((item.price * (1 + n * step + n * n * curve)) / 10) * 10;
+};
+export const remaining = (state, item) => cost(state, item) - (state.paid[item.id] ?? 0);
 
 // 빈 칸 하나를 추천으로 채운다
 export function fillPin(state, stage, slot) {
@@ -32,7 +39,7 @@ export function updateShop(state, stage, dt, events) {
   state.payTimer += dt;
   if (state.payTimer < 0.1 - 1e-9 || !state.money) return;
   state.payTimer = 0;
-  const amount = Math.min(state.money, remaining(state, item), Math.ceil(item.price / 20));
+  const amount = Math.min(state.money, remaining(state, item), Math.ceil(cost(state, item) / 20));
   state.money -= amount;
   state.paid[item.id] = (state.paid[item.id] ?? 0) + amount;
   if (remaining(state, item) > 0) return;

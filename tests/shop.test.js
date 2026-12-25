@@ -1,26 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGE, newGame, withOwned, at, run, goBuy } from './helpers.js';
-import { available } from '../src/game/shop.js';
-import { machineTime, MACHINES, catchCount } from '../src/game/stations.js';
+import { STAGE, newGame, run, goBuy } from './helpers.js';
 
-test('구매는 21가지', () => assert.equal(STAGE.shop.length, 21));
-
-test('돈이 모자라면 낸 만큼 저장, 마저 내면 구매', () => {
-  const s = newGame(); s.money = 20; goBuy(s, 'carry1'); run(s, 3);
-  assert.equal(s.money, 0);
-  assert.equal(s.paid.carry1, 20);
-  s.money = 1000; const events = run(s, 3);
-  assert.ok(events.includes('buy:carry1'));
-  assert.equal(s.money, 1000 - (STAGE.shop[0].price - 20));
-});
-
-test('날쌘 기계는 1.5배, 쌍작살은 5마리씩', () => {
-  const s = newGame(); const before = machineTime(s, STAGE, MACHINES[0]);
-  s.owned.push('speed');
-  assert.ok(Math.abs(before / machineTime(s, STAGE, MACHINES[0]) - 1.5) < 1e-9);
-  assert.equal(catchCount(withOwned('spear')), 5);
-});
+test('구매는 14가지', () => assert.equal(STAGE.shop.length, 14));
 
 test('간판을 사면 완료', () => {
   const s = newGame(); s.owned = STAGE.shop.slice(0, -1).map((i) => i.id); s.money = 1e6;
@@ -59,4 +41,13 @@ test('컨베이어는 밟는 칸 위를 지나가지 않는다', () => {
       }
     }
   }
+});
+
+test('돈이 모자라면 낸 만큼 저장, 마저 내면 구매', () => {
+  const s = newGame(); s.money = 20; goBuy(s, 'fisher'); run(s, 3);
+  assert.equal(s.money, 0);
+  assert.equal(s.paid.fisher, 20);
+  s.money = 1000; const events = run(s, 3);
+  assert.ok(events.includes('buy:fisher'));
+  assert.equal(s.money, 1000 - (STAGE.shop.find((i) => i.id === 'fisher').price - 20));
 });

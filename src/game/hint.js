@@ -57,6 +57,9 @@ export function nextHint(state, stage) {
   // 방금 산 칸은 한 번 벗어나야 돈이 다시 나간다
   if (goal && state.money >= remaining(state, goal)) return state.pins.indexOf(goal.id) === state.payLock ? stage.start : goal.zone;
 
+  // 바닥의 돈을 주우면 살 수 있거나, 너무 많이 쌓였으면 먼저 줍는다
+  if (goal && !state.workers.some((w) => w.role === 'cashier') && state.cash && (state.money + state.cash >= remaining(state, goal) || state.cash >= 2000)) return places.cash.zone;
+
   // 식당: 기다리는 손님이 없으면 먼저 치운다 (손에 든 것이 있어도 치울 수 있다)
   const dirty = nearest(player, state.tables.flatMap((table, i) => (table.dirty ? [stage.tables[i]] : [])));
   if (dirty && !state.workers.some((w) => w.role === 'clerk2') && !state.customers.some((c) => c.eat === undefined)) return dirty;

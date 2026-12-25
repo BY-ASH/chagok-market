@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { buyLevels } from './helpers.js';
 import assert from 'node:assert/strict';
 import { STAGE as GEM } from '../src/data/stage-gem.js';
 import { STAGE as BAKERY } from '../src/data/stage-bakery.js';
@@ -33,7 +34,7 @@ test('3·4단계를 고를 수 있고 저마다 다른 것이 있다', () => {
   assert.equal(game(GEM).skillId, 'smash');
   assert.equal(game(BAKERY).skillId, 'scent');
   for (const stage of [GEM, BAKERY]) {
-    assert.ok(stage.shop.length >= 18 && stage.shop.length <= 24, stage.id);
+    assert.ok(stage.shop.length >= 12 && stage.shop.length <= 16, stage.id);
     for (const base of ['fish', 'cut', 'sea', 'grill', 'seagrill', 'box', 'seabox', 'wood', 'bill']) assert.ok(stage.theme.items[base]?.shape, `${stage.id} ${base}`);
   }
 });
@@ -207,6 +208,7 @@ function play(stage, seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
     else if (idle >= 1) { wait = 1; idle = 0; }
     else if (far) input = { dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) };
     step(s, stage, input, 0.1);
+    buyLevels(s, stage);
     seconds += 0.1;
   }
   return { s, minutes: seconds / 60 };
@@ -214,11 +216,11 @@ function play(stage, seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
 
 for (const stage of [GEM, BAKERY]) {
   for (const seed of [1, 7, 99]) {
-    test(`${stage.id} 빠른 로봇 6~11분 (seed ${seed})`, (t) => {
+    test(`${stage.id} 빠른 로봇 7.5~12분 (seed ${seed})`, (t) => {
       const { s, minutes } = play(stage, seed);
       t.diagnostic(`${minutes.toFixed(1)}분, 구매 ${s.owned.length}/${stage.shop.length}`);
       assert.ok(s.done, `멈춤: ${s.owned.length}개 ${s.owned}, 돈 ${s.money}, 들고 있음 ${s.player.carry}`);
-      assert.ok(minutes >= 6 && minutes <= 11, `${minutes.toFixed(1)}분`);
+      assert.ok(minutes >= 7.5 && minutes <= 12, `${minutes.toFixed(1)}분`);
     });
     test(`${stage.id} 머뭇거리는 로봇 15분 안 (seed ${seed})`, (t) => {
       const { s, minutes } = play(stage, seed, { hesitate: 1.2, slack: 0.25 });

@@ -6,8 +6,8 @@ import { boost } from './boost.js';
 const percent = (times) => `+${Math.round((times - 1) * 100)}%`;
 const SHOW = {
   me: (s, stage) => `걸음 ${percent(boost(s).walk)} · 짐 ${carryLimit(s, stage)}개`,
-  facility: (s) => `속도 ${percent(boost(s).machine)} · 벨트 ${boost(s).load}개씩`,
-  staff: (s, stage) => `걸음 ${percent(boost(s).workSpeed)} · 짐 ${workerStats(s, stage).carry}개`,
+  facility: (s) => `기계 ${percent(boost(s).machine)} · 벨트 ${boost(s).load}개씩`,
+  staff: (s, stage) => `걸음 ${percent(workerStats(s, stage).speed / stage.limits.workerSpeed[0])} · 짐 ${workerStats(s, stage).carry}개`,
 };
 
 export const levelOpen = (state, stage, id) => {

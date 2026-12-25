@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGE, step, newGame } from './helpers.js';
+import { STAGE, step, newGame, buyLevels } from './helpers.js';
 import { nextHint } from '../src/game/hint.js';
 import { buyable } from '../src/game/shop.js';
 
@@ -30,17 +30,18 @@ function play(seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
     else if (idle >= 1) { wait = 1; idle = 0; }
     else if (far) input = { dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) };
     step(s, STAGE, input, 0.1);
+    buyLevels(s, STAGE);
     seconds += 0.1;
   }
   return { s, minutes: seconds / 60 };
 }
 
 for (const seed of [1, 7, 99]) {
-  test(`완벽한 로봇은 5~10분 (seed ${seed})`, (t) => {
+  test(`완벽한 로봇은 8~12분 (seed ${seed})`, (t) => {
     const { s, minutes } = play(seed);
     t.diagnostic(`${minutes.toFixed(1)}분, 구매 ${s.owned.length}/${STAGE.shop.length}`);
     assert.ok(s.done, `멈춤: ${s.owned.length}개, 들고 있음 ${s.player.carry}`);
-    assert.ok(minutes >= 5 && minutes <= 10, `${minutes.toFixed(1)}분`);
+    assert.ok(minutes >= 8 && minutes <= 12, `${minutes.toFixed(1)}분`);
   });
   test(`머뭇거리는 로봇도 15분 안 (seed ${seed})`, (t) => {
     const { s, minutes } = play(seed, { hesitate: 1.2, slack: 0.25 });

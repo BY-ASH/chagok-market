@@ -15,7 +15,7 @@ const pick = (state, list) => list[Math.floor(random(state) * list.length)];
 // 판매가, 강화, 화덕, 갓 구움, 손님 부르기를 모두 반영한 값
 function valueOf(state, stage, item, customer) {
   const rate = stage.prices_modes[state.price].value * boost(state).value
-    * (state.fork === 'charcoal' ? 1.15 : 1) * (flocking(state, stage) ? stage.skills[state.skillId].factor : 1) * (isHot(item) ? stage.batch.value : 1);
+    * (flocking(state, stage) ? stage.skills[state.skillId].factor : 1) * (isHot(item) ? stage.batch.value : 1);
   return Math.round(stage.prices[plain(baseOf(item))] * rate) * (customer.vip ? 2 : 1);
 }
 

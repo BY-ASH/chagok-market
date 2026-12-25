@@ -1,5 +1,5 @@
 import { zone, machine } from './spot.js';
-import { LEVELS } from './levels.js';
+import { priced } from './levels.js';
 
 const theme = {
   title: '차곡상회',
@@ -25,7 +25,7 @@ const theme = {
     sell: '판매', sellBox: '도시락', cash: '돈', trash: '버림', chop: '벌목',
   },
   tips: {
-    start: '화면을 끌어 낚시터로 가요',
+    start: '끌거나 톡 눌러 낚시터로 가요',
     raw: '손질대 [손질]에 생선을 내려놓아요',
     cut: '화덕 [굽기]에 넣어요',
     cooked: '판매대로 가져가요',
@@ -37,27 +37,20 @@ const theme = {
 
 // [id, 이름, 가격, 설명, 먼저 사야 하는 것]. 목록 순서는 추천 순서
 const shopList = [
-  ['carry1', '큰 지게 20', 40, '한 번에 20개를 들어요'],
-  ['fisher', '낚시꾼', 60, '대신 낚아 손질대에 놓아요'],
-  ['season', '양념대', 100, '양념 생선은 값이 비싸요'],
-  ['porter', '운반원', 150, '시설과 판매대를 오가요'],
-  ['shoes', '빠른 신발', 180, '걸음이 빨라져요'],
-  ['belt1', '컨베이어1', 200, '손질대 → 양념대', ['season']],
-  ['wood', '큰 화덕', 250, '장작을 넣으면 2배로 구워요'],
-  ['speed', '날쌘 기계', 300, '모든 기계가 1.5배'],
-  ['carry2', '큰 지게 35', 400, '한 번에 35개를 들어요', ['carry1']],
-  ['lumber', '나무꾼', 500, '장작을 대신 날라요', ['wood']],
-  ['packer', '포장대', 650, '도시락과 도시락 판매대가 열려요'],
-  ['clerk', '점원', 800, '구이를 대신 팔아요'],
-  ['cashier', '수금원', 450, '돈 칸의 돈을 걸어가서 걷어 와요'],
-  ['crew', '인부 훈련', 1000, '일꾼이 빨라지고 더 많이 들어요', [], ['fisher', 'porter', 'lumber', 'clerk', 'clerk2']],
-  ['belt2', '컨베이어2', 1150, '양념대 → 화덕', ['season']],
-  ['spear', '쌍작살', 1400, '5마리씩 낚고 스킬 대기가 짧아져요'],
-  ['carry3', '큰 지게 50', 1750, '한 번에 50개를 들어요', ['carry2']],
-  ['belt3', '컨베이어3', 2000, '화덕 → 판매대·포장대'],
-  ['clerk2', '도시락 점원', 1200, '도시락을 대신 팔아요', ['packer']],
-  ['belt4', '컨베이어4', 1600, '포장대 → 도시락 판매대', ['packer']],
-  ['sign', '황금 간판', 4500, '14개를 사면 열려요. 단체 주문을 내면 완성!'],
+  ['fisher', '낚시꾼', 50, '대신 낚아 손질대에 놓아요'],
+  ['season', '양념대', 90, '양념 생선은 값이 비싸요'],
+  ['porter', '운반원', 140, '시설과 판매대를 오가요'],
+  ['belt1', '컨베이어1', 180, '손질대 → 양념대', ['season']],
+  ['wood', '큰 화덕', 220, '장작을 넣으면 2배로 구워요'],
+  ['lumber', '나무꾼', 450, '장작을 대신 날라요', ['wood']],
+  ['packer', '포장대', 580, '도시락과 도시락 판매대가 열려요'],
+  ['clerk', '점원', 720, '구이를 대신 팔아요'],
+  ['cashier', '수금원', 400, '돈 칸의 돈을 걸어가서 걷어 와요'],
+  ['belt2', '컨베이어2', 1040, '양념대 → 화덕', ['season']],
+  ['belt3', '컨베이어3', 1800, '화덕 → 판매대·포장대'],
+  ['clerk2', '도시락 점원', 1080, '도시락을 대신 팔아요', ['packer']],
+  ['belt4', '컨베이어4', 1440, '포장대 → 도시락 판매대', ['packer']],
+  ['sign', '황금 간판', 4050, '10개를 사면 열려요. 단체 주문을 내면 완성!'],
 ];
 
 export const STAGE = {
@@ -66,7 +59,6 @@ export const STAGE = {
   bounds: { minX: -7, maxX: 7, minZ: -11, maxZ: 7 },
   start: { x: -0.4, z: -1, r: 0.5 },
   speed: 5,
-  fastSpeed: 7,
   skill: { duration: 8, cooldown: 40, short: 25 },
   // 덤: 빨리 주기(맨 앞에서 기다린 초 ≤ base + 개수*each), 연속 판매
   bonus: { fast: 0.2, base: 8, each: 0.15, comboGap: 8, comboStep: 0.05, comboMax: 5 },
@@ -97,16 +89,12 @@ export const STAGE = {
     belt4: [[6.6, 3.6], [7.3, 3.6], [7.3, 6.7], [2.6, 6.7]],
     belt3c: [[6.6, -4.4], [7.75, -4.4], [7.75, 6.7], [-2.5, 6.7]],
   },
-  shop: shopList.map(([id, name, price, about, requires = [], any = []]) => ({ id, name, price, about, requires, any, atLeast: id === 'sign' ? 14 : 0 })),
+  shop: shopList.map(([id, name, price, about, requires = [], any = []]) => ({ id, name, price, about, requires, any, atLeast: id === 'sign' ? 10 : 0 })),
   // 찜한 물건의 돈을 내는 칸
   pads: [zone(5.8, -6.2), zone(5.8, -2.6), zone(5.8, -0.2)],
   // 반복 강화: 값은 단계마다 오른다
-  levels: LEVELS,
-  forks: {
-    at: 6, cost: 500,
-    charcoal: { name: '참숯 화덕', about: '모든 음식 값 +15%' },
-    turbo: { name: '센불 화덕', about: '굽기가 2배 빠름' },
-  },
+  rise: [0.12, 0.01],
+  levels: priced([110, 630, 2160], [270, 1080, 2880], [220, 900, 2520]),
   hire: [300, 600, 1200, 2400],
   prices_modes: {
     low: { name: '싸게', about: '손님이 자주, 많이 주문 · 값 -15%', value: 0.85, arrive: 0.6, qty: 1.3 },

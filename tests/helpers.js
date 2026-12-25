@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { STAGE } from '../src/data/stage-fish.js';
 import { createState } from '../src/game/state.js';
 import { step } from '../src/game/step.js';
+import { act } from '../src/game/actions.js';
 
 export { STAGE, step };
 export const newGame = () => createState(STAGE, 1);
@@ -17,3 +18,7 @@ export function run(state, seconds, input = { dx: 0, dz: 0 }) {
   return events;
 }
 export const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
+// 로봇도 사람처럼 돈이 되면 장부에서 강화를 산다
+export function buyLevels(state, stage) {
+  for (const id of ['me', 'facility', 'staff']) act(state, stage, { type: 'level', id });
+}

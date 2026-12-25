@@ -1,6 +1,6 @@
 // 가게 장부: 살 것 찜하기, 일꾼, 강화, 장사, 꾸미기
 import { STYLES } from '../data/styles.js';
-import { buyable, remaining } from '../game/shop.js';
+import { buyable, remaining, cost } from '../game/shop.js';
 import { JOBS } from '../game/actions.js';
 import { workerStats } from '../game/workers.js';
 import { levelInfo, levelOpen } from '../game/upgrades.js';
@@ -62,7 +62,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
         } else {
           const need = item.atLeast ? `물건 ${s.owned.length}/${item.atLeast}개`
             : item.any.length ? '일꾼이 한 명 필요' : `${item.requires.filter((id) => !s.owned.includes(id)).map(nameOf).join(', ')} 먼저`;
-          locked.push(row(`🔒 ${item.name}  $${item.price}`, need));
+          locked.push(row(`🔒 ${item.name}  $${cost(s, item)}`, need));
         }
       }
       return [make('p', { textContent: `찜한 것만 마당에 나타나요 (${s.pins.filter(Boolean).length}/3). 그 칸에 서면 돈을 내요.` }),
@@ -72,10 +72,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
       const jobs = stage.jobs ?? JOBS;
       const stats = workerStats(s, stage);
       const facts = make('div', { className: 'facts' },
-        fact('👥', '일꾼', `${s.workers.length}명`), fact('📦', '한 번에', `${stats.carry}개`), fact('👟', '걸음', s.owned.includes('crew') ? '빠름' : '보통'));
-      const crew = stage.shop.find((item) => item.id === 'crew');
-      const boost = crew && !s.owned.includes('crew')
-        ? make('p', { textContent: `'${crew.name}'을 사면 한 번에 ${stage.limits.worker[1]}개, 걸음도 빨라져요.` }) : '';
+        fact('👥', '일꾼', `${s.workers.length}명`), fact('📦', '한 번에', `${stats.carry}개`), fact('👟', '걸음', s.levels.staff ? '빠름' : '보통'));
       const cards = s.workers.map((worker) => {
         const job = jobs.find((j) => j.role === worker.role);
         const name = worker.hire.startsWith('extra') ? `추가 일꾼 ${worker.hire.slice(5)}` : nameOf(worker.hire);
@@ -90,13 +87,13 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
       const hire = card('➕', `일꾼 더 뽑기 ${dots(s.hired, stage.hire.length)}`,
         cost === undefined ? '더 뽑을 수 없어요' : '바로 와서 나르기를 시작해요. 일은 나중에 바꿀 수 있어요.',
         cost === undefined ? '' : payButton(s, cost, '뽑기', () => run({ type: 'hire' })));
-      return [facts, boost, ...cards, cards.length ? '' : make('p', { textContent: '아직 일꾼이 없어요. 장부의 [사기]에서 찜하거나 아래에서 뽑으세요.' }), hire];
+      return [facts, ...cards, cards.length ? '' : make('p', { textContent: '아직 일꾼이 없어요. 장부의 [사기]에서 찜하거나 아래에서 뽑으세요.' }), hire];
     },
     power(s) {
       return Object.entries(stage.levels).map(([id, level]) => {
         if (!levelOpen(s, stage, id)) return card('🔒', level.name, '일꾼을 한 명이라도 뽑으면 열려요');
         const info = levelInfo(s, stage, id);
-        const bar = make('div', { className: 'bar' }, ...Array.from({ length: info.max }, (_, i) => make('i', { className: `${i < info.at ? 'full' : ''}${i % 3 === 2 ? ' gift' : ''}` })));
+        const bar = make('div', { className: 'bar' }, ...Array.from({ length: info.max }, (_, i) => make('i', { className: i < info.at ? 'full' : '' })));
         const values = make('div', { className: 'values' }, make('span', { textContent: info.now }),
           make('b', { textContent: info.next ? `→ ${info.next}` : '끝까지 올렸어요' }));
         const perks = make('div', { className: 'perks' }, ...level.perks.map((p) => make('div', { className: info.at >= p.at ? 'got' : p === info.perk ? 'soon' : '' },
@@ -110,13 +107,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
       });
     },
     trade(s) {
-      const locked = s.owned.length < stage.forks.at;
-      const forks = ['charcoal', 'turbo'].map((id) => card(id === 'turbo' ? '⚡' : '🪵', stage.forks[id].name, stage.forks[id].about,
-        s.fork === id ? make('div', { className: 'chosen', textContent: '✓ 고른 것' })
-          : s.fork ? make('small', { textContent: '하나만 고를 수 있어요' })
-            : locked ? make('small', { textContent: `🔒 물건 ${s.owned.length}/${stage.forks.at}개` })
-              : payButton(s, stage.forks.cost, '고르기', () => run({ type: 'fork', id }))));
-      return [head(`${stage.theme.pads.oven}: 둘 중 하나만`), ...forks, head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,
+      return [head('판매가'), ...Object.entries(stage.prices_modes).map(([mode, info]) => row(info.name, info.about,
         button(s.price === mode ? '지금' : '바꾸기', () => run({ type: 'price', mode }), { className: s.price === mode ? 'on' : '' }))),
       head('스킬 (하나를 골라요)'), ...Object.entries(stage.skills).map(([id, skill]) => row(`${skill.icon} ${skill.name}`, skill.about,
         button(s.skillId === id ? '지금' : '고르기', () => run({ type: 'skill', id }), {

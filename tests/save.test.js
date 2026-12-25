@@ -5,7 +5,7 @@ import { serialize, deserialize } from '../src/game/save.js';
 
 test('저장 후 불러오면 같다', () => {
   const s = newGame();
-  Object.assign(s, { money: 42, cash: 7, wood: 3, owned: ['carry1', 'season'], paid: { fisher: 20 } });
+  Object.assign(s, { money: 42, cash: 7, wood: 3, owned: ['porter', 'season'], paid: { fisher: 20 } });
   s.player.carry = ['cut']; s.stations.oven.out = ['grill']; s.stats.sold = 9;
   const r = deserialize(serialize(s), STAGE);
   for (const key of ['money', 'cash', 'wood', 'owned', 'paid', 'done']) assert.deepEqual(r[key], s[key], key);
@@ -23,9 +23,9 @@ test('깨진 저장은 null', () => {
 });
 
 test('모르는 구매 id는 버린다', () => {
-  const data = JSON.parse(serialize(newGame())); data.owned = ['carry1', 'rocket']; data.paid = { rocket: 5 };
+  const data = JSON.parse(serialize(newGame())); data.owned = ['season', 'rocket']; data.paid = { rocket: 5 };
   const r = deserialize(JSON.stringify(data), STAGE);
-  assert.deepEqual(r.owned, ['carry1']);
+  assert.deepEqual(r.owned, ['season']);
   assert.deepEqual(r.paid, {});
 });
 
@@ -44,9 +44,9 @@ test('말이 안 되는 값이 든 저장은 null', () => {
 });
 
 test('겹친 구매는 하나로, 간판이 있으면 완료', () => {
-  const data = JSON.parse(serialize(newGame())); data.owned = ['carry1', 'carry1', 'sign']; data.done = false;
+  const data = JSON.parse(serialize(newGame())); data.owned = ['season', 'season', 'sign']; data.done = false;
   const r = deserialize(JSON.stringify(data), STAGE);
-  assert.deepEqual(r.owned, ['carry1', 'sign']);
+  assert.deepEqual(r.owned, ['season', 'sign']);
   assert.equal(r.done, true);
 });
 

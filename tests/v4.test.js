@@ -64,7 +64,7 @@ test('연속으로 주면 덤이 5%씩 늘고, 8초가 지나면 끊긴다', () 
 
 test('작살 연사: 낚시터에서 누르면 8초 동안 3배, 그 뒤 40초 대기', () => {
   const a = newGame(); const b = newGame();
-  for (const s of [a, b]) { s.owned.push('carry1'); at(s, fishing.zone); }
+  for (const s of [a, b]) { s.levels.me = 1; at(s, fishing.zone); }
   step(b, STAGE, { dx: 0, dz: 0, skill: true }, 0.1); step(a, STAGE, { dx: 0, dz: 0 }, 0.1);
   run(a, 1.4); run(b, 1.4);
   assert.equal(a.player.carry.length, 5);
@@ -77,10 +77,10 @@ test('작살 연사: 낚시터에서 누르면 8초 동안 3배, 그 뒤 40초 �
   assert.ok(b.skill.active > 0);
 });
 
-test('낚시터 밖에서는 스킬이 낭비되지 않고, 쌍작살을 사면 대기가 짧다', () => {
+test('낚시터 밖에서는 스킬이 낭비되지 않고, 달인이 되면 대기가 짧다', () => {
   const s = newGame(); step(s, STAGE, { dx: 0, dz: 0, skill: true }, 0.1);
   assert.equal(s.skill.cooldown, 0);
-  const t = withOwned('spear'); at(t, fishing.zone); step(t, STAGE, { dx: 0, dz: 0, skill: true }, 0.1);
+  const t = newGame(); t.levels.me = 3; at(t, fishing.zone); step(t, STAGE, { dx: 0, dz: 0, skill: true }, 0.1);
   assert.ok(t.skill.cooldown <= 25);
 });
 

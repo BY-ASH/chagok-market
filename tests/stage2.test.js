@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { buyLevels } from './helpers.js';
 import assert from 'node:assert/strict';
 import { STAGE as MEAT } from '../src/data/stage-meat.js';
 import { STAGES } from '../src/data/stages.js';
@@ -164,6 +165,7 @@ function play(seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
     else if (idle >= 1) { wait = 1; idle = 0; }
     else if (Math.hypot(dx, dz) > target.r / 2) input = { dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) };
     step(s, MEAT, input, 0.1);
+    buyLevels(s, MEAT);
     seconds += 0.1;
   }
   return { s, minutes: seconds / 60 };
@@ -171,11 +173,11 @@ function play(seed, { hesitate = 0, slack = 0, shuffle = false } = {}) {
 const stuck = (s) => `산 것 ${s.owned.length}개 $${s.money}, 들고 ${s.player.carry.length} ${s.player.carry[0]}, 손님 ${JSON.stringify(s.customers.map((c) => [c.seat, c.want, c.qty]))}, 더러움 ${s.tables.map((t) => +t.dirty)}`;
 
 for (const seed of [1, 7, 99]) {
-  test(`2단계: 완벽한 로봇 6~11분 (seed ${seed})`, (t) => {
+  test(`2단계: 완벽한 로봇 8~12분 (seed ${seed})`, (t) => {
     const { s, minutes } = play(seed);
     t.diagnostic(`${minutes.toFixed(1)}분, ${s.owned.length}/${MEAT.shop.length}`);
     assert.ok(s.done, stuck(s));
-    assert.ok(minutes >= 6 && minutes <= 11, `${minutes.toFixed(1)}분`);
+    assert.ok(minutes >= 8 && minutes <= 12, `${minutes.toFixed(1)}분`);
   });
   test(`2단계: 머뭇거려도 15분 안 (seed ${seed})`, (t) => {
     const { s, minutes } = play(seed, { hesitate: 1.2, slack: 0.25 });

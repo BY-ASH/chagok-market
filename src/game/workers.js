@@ -7,9 +7,8 @@ const EPS = 1e-9;
 const ROLES = ['fisher', 'porter', 'lumber', 'clerk', 'clerk2', 'cashier'];
 
 export function workerStats(state, stage) {
-  const tier = has(state, 'crew') ? 1 : 0;
   const up = boost(state);
-  return { carry: stage.limits.worker[tier] + up.workCarry, speed: stage.limits.workerSpeed[tier] * up.workSpeed };
+  return { carry: stage.limits.worker[up.worker] + up.workCarry, speed: stage.limits.workerSpeed[up.worker] };
 }
 
 function walk(worker, target, stats, dt) {
@@ -48,7 +47,7 @@ function gatherer(state, stage, worker, dt, { from, item, time, count, to, put }
   if (full) worker.job = 'unload';
   if (worker.job === 'load') {
     // 인부는 한 번에 더 많이 담는다
-    const seconds = stage.times[time] / boost(state).gather;
+    const seconds = stage.times[time];
     if (!walk(worker, from, stats, dt) || !wait(worker, seconds, dt)) return;
     for (let i = 0; i < count * 2 && worker.carry.length < stats.carry; i++) worker.carry.push(item);
   } else if (walk(worker, to, stats, dt)) {

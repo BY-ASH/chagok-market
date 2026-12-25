@@ -1,5 +1,5 @@
 import { createState } from './state.js';
-import { fillPin } from './shop.js';
+import { cost, fillPin } from './shop.js';
 import { boost } from './boost.js';
 import { tinted } from './items.js';
 
@@ -28,9 +28,9 @@ export function serialize(state, stage) {
   // 오븐 속에서 굽던 것은 다시 굽는다
   stations.oven = { ...stations.oven, in: [...state.stations.oven.batch, ...stations.oven.in] };
   const workers = state.workers.map(({ hire, role, x, z, carry, job }) => ({ hire, role, x, z, carry, job }));
-  const { pins, price, skillId, levels, fork, hired } = state;
+  const { pins, price, skillId, levels, hired } = state;
   const tables = state.tables.map((table) => table.dirty);
-  return JSON.stringify({ v: 2, tables, pending: state.pending, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, fork, hired, loyal: state.loyal });
+  return JSON.stringify({ v: 3, tables, pending: state.pending, stage: stage?.id, money, cash, wood, burned, owned, paid, customers, nextId, stats, done, rng, stations, workers, carry: state.player.carry, pins, price, skillId, levels, hired, loyal: state.loyal });
 }
 
 const count = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -61,18 +61,24 @@ function choices(d, stage) {
   const ok = (d.pins === undefined || (Array.isArray(d.pins) && d.pins.length === stage.pads.length && d.pins.every(known)))
     && (d.price === undefined || Object.hasOwn(stage.prices_modes, d.price))
     && (d.skillId === undefined || Object.hasOwn(stage.skills, d.skillId))
-    && (d.levels === undefined || Object.entries(d.levels).every(([id, n]) => count(n, stage.levels[id]?.costs.length ?? 8)))
-    && (d.fork === undefined || d.fork === null || d.fork === 'charcoal' || d.fork === 'turbo')
+    && (d.levels === undefined || Object.entries(d.levels).every(([id, n]) => count(n, d.v === 2 ? 9 : stage.levels[id]?.costs.length)))
     && (d.hired === undefined || count(d.hired, stage.hire.length))
     && (d.stats.rush === undefined || count(d.stats.rush))
     && (d.loyal === undefined || count(d.loyal));
   return ok;
 }
 
-// 예전에는 강화가 더 잘게 나뉘어 있었다. 산 단계 중 가장 높은 것을 이어받는다
+// 예전 저장은 강화가 9단계(그전에는 더 잘게)였고, 지게·날쌘 기계·직원 훈련을 마당에서 샀다
 const OLD_LEVELS = { me: ['move', 'carry'], facility: ['machine', 'belt', 'catch', 'cut', 'season', 'grill', 'pack', 'beltSpeed', 'beltLoad'], staff: ['workSpeed', 'workCarry'] };
-const levelsFrom = (fresh, saved) => Object.fromEntries(Object.keys(fresh)
-  .map((id) => [id, saved[id] ?? Math.max(0, ...OLD_LEVELS[id].map((old) => saved[old] ?? 0))]));
+const OLD_ITEMS = { me: ['carry1', 'carry2', 'carry3'], facility: ['speed'], staff: ['crew'] };
+function levelsFrom(fresh, d) {
+  const saved = d.levels ?? {};
+  return Object.fromEntries(Object.keys(fresh).map((id) => {
+    if (d.v === 3) return [id, saved[id] ?? 0];
+    const old = saved[id] ?? Math.max(0, ...OLD_LEVELS[id].map((key) => saved[key] ?? 0));
+    return [id, Math.max(Math.ceil(old / 3), OLD_ITEMS[id].filter((item) => d.owned.includes(item)).length)];
+  }));
+}
 
 // 저장이 없거나 깨졌으면 null (새 게임으로 시작)
 export function deserialize(text, stage) {
@@ -83,8 +89,8 @@ export function deserialize(text, stage) {
     const workers = d.workers ?? [];
     const { items, boxes, sellable, accepts, makes } = kinds(stage);
     const extra = (id) => (id === 'oven' ? stage.batch?.size ?? 0 : 0);
-    const carried = stage.limits.carry.at(-1) + boost({ levels: { me: stage.levels.me.costs.length } }).carry; // 캐릭터 강화
-    const ok = d.v === 2 && (d.stage ?? 'fish') === stage.id && choices(d, stage)
+    const carried = stage.limits.carry.at(-1) + (d.v === 2 ? 28 : 0); // 예전 캐릭터 강화는 더 들었다
+    const ok = (d.v === 2 || d.v === 3) && (d.stage ?? 'fish') === stage.id && choices(d, stage)
       && [d.money, d.cash, d.stats.sold].every((n) => count(n)) && count(d.wood, max) && count(d.burned, 9) && count(d.nextId)
       && Number.isFinite(d.stats.seconds) && d.stats.seconds >= 0 && Number.isInteger(d.rng) && d.rng >= 0
       && Array.isArray(d.owned) && pile(d.carry, items, carried)
@@ -93,7 +99,7 @@ export function deserialize(text, stage) {
       && Array.isArray(d.customers) && seats(d, stage) && (Boolean(stage.tables) || ['grill', 'box'].every((want) => d.customers.filter((c) => c.want === want && !c.finale && !c.rush).length <= stage.limits.queue
         && d.customers.filter((c) => c.want === want && c.finale).length <= (stage.colors?.length ?? 1)))
       && d.customers.every((c) => customer(c, d.owned, stage))
-      && workers.every((w) => worker(w, carried, items));
+      && workers.every((w) => worker(w, carried + 30, items));
     if (!ok) return null;
     const state = createState(stage, d.rng);
     const known = stage.shop.map((item) => item.id);
@@ -106,8 +112,8 @@ export function deserialize(text, stage) {
       tables: state.tables.map((table, i) => ({ ...table, dirty: d.tables?.[i] === true })),
       nextId: d.nextId,
       stats: { sold: d.stats.sold, seconds: d.stats.seconds, rush: d.stats.rush ?? 0 },
-      price: d.price ?? 'normal', skillId: d.skillId ?? state.skillId, fork: d.fork ?? null, hired: d.hired ?? 0,
-      levels: levelsFrom(state.levels, d.levels ?? {}),
+      price: d.price ?? 'normal', skillId: d.skillId ?? state.skillId, hired: d.hired ?? 0,
+      levels: levelsFrom(state.levels, d),
       loyal: d.loyal ?? 0,
     });
     if (d.pins) state.pins = d.pins.map((id) => (owned.includes(id) ? null : id));
@@ -115,7 +121,7 @@ export function deserialize(text, stage) {
     if (!d.pins) state.pins.forEach((_, slot) => fillPin(state, stage, slot));
     for (const item of stage.shop) {
       const paid = d.paid[item.id];
-      if (count(paid, item.price - 1) && !owned.includes(item.id)) state.paid[item.id] = paid;
+      if (count(paid, item.price * 10) && !owned.includes(item.id)) state.paid[item.id] = Math.min(paid, cost(state, item) - 1);
     }
     state.workers = workers
       .filter((w) => owned.includes(w.hire ?? w.role) || /^extra/.test(w.hire))

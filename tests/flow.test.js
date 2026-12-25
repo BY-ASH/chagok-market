@@ -5,11 +5,9 @@ import { carryLimit } from '../src/game/stations.js';
 
 const { fishing, cutter, oven, counter, cash, trash } = STAGE.stations;
 
-test('처음에는 10개, 지게 업그레이드로 20 → 35 → 50', () => {
-  assert.equal(carryLimit(newGame()), 10);
-  assert.equal(carryLimit(withOwned('carry1')), 20);
-  assert.equal(carryLimit(withOwned('carry1', 'carry2')), 35);
-  assert.equal(carryLimit(withOwned('carry1', 'carry2', 'carry3')), 50);
+test('처음에는 10개, 캐릭터 강화로 20 → 35 → 50', () => {
+  const s = newGame();
+  assert.deepEqual([0, 1, 2, 3].map((me) => { s.levels.me = me; return carryLimit(s, STAGE); }), [10, 20, 35, 50]);
 });
 
 test('3초면 10마리를 낚는다', () => {
@@ -92,8 +90,8 @@ test('손이 차도 버리는 통으로 빠져나온다', () => {
   assert.equal(s.player.carry.length, 0);
 });
 
-test('신발을 사면 빨라진다', () => {
-  const a = newGame(); const b = withOwned('shoes'); const x = a.player.x;
+test('캐릭터를 강화하면 빨라진다', () => {
+  const a = newGame(); const b = newGame(); b.levels.me = 1; const x = a.player.x;
   run(a, 0.5, { dx: 1, dz: 0 }); run(b, 0.5, { dx: 1, dz: 0 });
-  assert.ok(b.player.x - x > (a.player.x - x) * 1.2);
+  assert.ok(b.player.x - x > (a.player.x - x) * 1.1);
 });

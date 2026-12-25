@@ -14,31 +14,31 @@ const pinned = (s) => available(s, STAGE).map((i) => i.id);
 
 test('원하는 것부터: 꼭 필요한 순서만 남는다', () => {
   const s = newGame();
-  for (const id of ['carry1', 'fisher', 'season', 'porter', 'wood', 'packer', 'spear', 'clerk', 'shoes', 'speed']) assert.ok(ids(s).includes(id), id);
-  for (const id of ['carry2', 'belt1', 'belt4', 'clerk2', 'lumber', 'crew', 'sign']) assert.ok(!ids(s).includes(id), id);
+  for (const id of ['fisher', 'season', 'porter', 'wood', 'packer', 'clerk']) assert.ok(ids(s).includes(id), id);
+  for (const id of ['belt1', 'belt4', 'clerk2', 'lumber', 'sign']) assert.ok(!ids(s).includes(id), id);
   s.owned.push('packer', 'porter', 'season');
-  for (const id of ['belt1', 'belt3', 'belt4', 'clerk2', 'crew']) assert.ok(ids(s).includes(id), id);
+  for (const id of ['belt1', 'belt3', 'belt4', 'clerk2']) assert.ok(ids(s).includes(id), id);
 });
 
 test('찜은 3칸, 사면 그 칸에 추천이 채워지고 다른 칸은 그대로', () => {
   const s = newGame();
   assert.equal(pinned(s).length, 3);
-  assert.equal(act(s, STAGE, { type: 'pin', id: 'spear' }), false, '빈 칸이 없음');
+  assert.equal(act(s, STAGE, { type: 'pin', id: 'clerk' }), false, '빈 칸이 없음');
   act(s, STAGE, { type: 'unpin', id: pinned(s)[1] });
-  assert.equal(act(s, STAGE, { type: 'pin', id: 'spear' }), true);
-  assert.equal(pinned(s)[1], 'spear');
-  assert.equal(act(s, STAGE, { type: 'pin', id: 'spear' }), false);
+  assert.equal(act(s, STAGE, { type: 'pin', id: 'clerk' }), true);
+  assert.equal(pinned(s)[1], 'clerk');
+  assert.equal(act(s, STAGE, { type: 'pin', id: 'clerk' }), false);
   s.money = 1e5; at(s, STAGE.pads[1]); run(s, 4);
-  assert.ok(s.owned.includes('spear'));
+  assert.ok(s.owned.includes('clerk'));
   assert.equal(available(s, STAGE).length, 3);
   assert.equal(available(s, STAGE)[1].zone, STAGE.pads[1]);
   const left = s.money; run(s, 3);
   assert.equal(s.money, left, '새로 올라온 것에는 벗어나기 전까지 돈이 안 나간다');
 });
 
-test('간판은 14개만 사도 살 수 있고, 살 수 없는 판매대의 단체 주문은 없다', () => {
+test('간판은 10개만 사도 살 수 있고, 살 수 없는 판매대의 단체 주문은 없다', () => {
   const s = quiet(newGame());
-  s.owned = STAGE.shop.filter((i) => !['sign', 'packer', 'belt3', 'belt4', 'clerk2', 'carry3'].includes(i.id)).map((i) => i.id);
+  s.owned = STAGE.shop.filter((i) => !['sign', 'packer', 'belt4', 'clerk2'].includes(i.id)).map((i) => i.id);
   assert.ok(ids(s).includes('sign'));
   s.money = 1e6; goBuy(s, 'sign'); run(s, 4);
   assert.deepEqual(s.customers.filter((c) => c.finale).map((c) => c.want), ['grill']);
@@ -67,23 +67,15 @@ test('판매가: 싸게 팔면 손님이 자주, 비싸게 팔면 값이 오른�
   assert.equal(high.cash, 24); // 5 × 1.25 ≈ 6
 });
 
-test('반복 강화: 값이 점점 비싸지고 9단계까지', () => {
+test('반복 강화: 값이 점점 비싸지고 3단계까지', () => {
   const s = newGame(); s.money = 1e5; const before = s.money;
   act(s, STAGE, { type: 'level', id: 'me' }); const first = before - s.money;
   const mid = s.money; act(s, STAGE, { type: 'level', id: 'me' });
   assert.ok(mid - s.money > first);
-  for (let i = 0; i < 12; i++) act(s, STAGE, { type: 'level', id: 'me' });
-  assert.equal(s.levels.me, 9);
-  assert.equal(carryLimit(s, STAGE), 38);
+  for (let i = 0; i < 4; i++) act(s, STAGE, { type: 'level', id: 'me' });
+  assert.equal(s.levels.me, 3);
+  assert.equal(carryLimit(s, STAGE), 50);
   const poor = newGame(); assert.equal(act(poor, STAGE, { type: 'level', id: 'me' }), false);
-});
-
-test('갈림길: 6개를 산 뒤 하나만 고른다', () => {
-  const s = newGame(); s.money = 1e4;
-  assert.equal(act(s, STAGE, { type: 'fork', id: 'charcoal' }), false);
-  s.owned = ['carry1', 'fisher', 'season', 'porter', 'shoes', 'clerk'];
-  assert.equal(act(s, STAGE, { type: 'fork', id: 'charcoal' }), true);
-  assert.equal(act(s, STAGE, { type: 'fork', id: 'turbo' }), false);
 });
 
 test('일꾼 추가 고용과 일 바꾸기', () => {
@@ -110,19 +102,20 @@ test('다 깬 뒤 자유 모드: 큰 주문이 계속 온다', () => {
 });
 
 test('고른 것들이 저장된다. 옛 저장도 읽는다', () => {
-  const s = newGame(); s.money = 1e5; s.owned = ['porter', 'carry1', 'fisher', 'season', 'shoes', 'clerk'];
-  for (const a of [{ type: 'fork', id: 'turbo' }, { type: 'price', mode: 'high' }, { type: 'skill', id: 'dash' }, { type: 'level', id: 'facility' }, { type: 'hire' }]) act(s, STAGE, a);
-  s.pins = ['spear', null, 'packer']; run(s, 0.2); act(s, STAGE, { type: 'assign', hire: 'porter', role: 'fisher' });
+  const s = newGame(); s.money = 1e5; s.owned = ['porter', 'fisher', 'season', 'clerk'];
+  for (const a of [{ type: 'price', mode: 'high' }, { type: 'skill', id: 'dash' }, { type: 'level', id: 'facility' }, { type: 'hire' }]) act(s, STAGE, a);
+  s.pins = ['wood', null, 'packer']; run(s, 0.2); act(s, STAGE, { type: 'assign', hire: 'porter', role: 'fisher' });
   const r = deserialize(serialize(s, STAGE), STAGE);
-  assert.deepEqual([r.fork, r.price, r.skillId, r.levels.facility, r.pins], ['turbo', 'high', 'dash', 1, ['spear', null, 'packer']]);
+  assert.deepEqual([r.price, r.skillId, r.levels.facility, r.pins], ['high', 'dash', 1, ['wood', null, 'packer']]);
   assert.deepEqual(r.workers.map((w) => [w.hire, w.role]).sort(), s.workers.map((w) => [w.hire, w.role]).sort());
   const old = JSON.parse(serialize(withOwned('carry1', 'fisher'), STAGE));
-  for (const key of ['pins', 'fork', 'price', 'skillId', 'levels', 'hired']) delete old[key];
+  for (const key of ['pins', 'price', 'skillId', 'levels', 'hired']) delete old[key];
+  old.v = 2;
   old.workers = [{ role: 'fisher', x: 0, z: 0, carry: [], job: 'load' }];
   const o = deserialize(JSON.stringify(old), STAGE);
   assert.equal(o.pins.filter(Boolean).length, 3);
   assert.deepEqual(o.workers.map((w) => [w.hire, w.role]), [['fisher', 'fisher']]);
-  for (const bad of [{ pins: ['dragon'] }, { fork: 'x' }, { price: 'free' }, { levels: { me: 99 } }, { hired: 99 }]) {
+  for (const bad of [{ pins: ['dragon'] }, { price: 'free' }, { levels: { me: 99 } }, { hired: 99 }]) {
     assert.equal(deserialize(JSON.stringify({ ...JSON.parse(serialize(newGame(), STAGE)), ...bad }), STAGE), null, JSON.stringify(bad));
   }
 });
