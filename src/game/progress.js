@@ -29,4 +29,4 @@ export function finishStage(progress, id, seconds, crown = false) {
   };
 }
 
-export const isUnlocked = (progress, number) => number === 1 || Boolean(progress[STAGES[number - 2].id]);
+export const isUnlocked = (progress, number, all = false) => all || number === 1 || Boolean(progress[STAGES[number - 2].id]);

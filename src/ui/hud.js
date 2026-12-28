@@ -1,4 +1,4 @@
-import { available, remaining } from '../game/shop.js';
+import { goalView } from '../game/goal.js';
 import { tip } from '../game/hint.js';
 import { STAGES } from '../data/stages.js';
 import { isUnlocked } from '../game/progress.js';
@@ -46,10 +46,12 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
 
   // 스테이지 목록: 깬 곳은 별, 다음 곳은 열림, 아직 없는 곳은 준비 중
   const map = $('#stages');
+  // 시험용: 주소 뒤에 ?all=1 을 붙이면 모든 스테이지가 열린다
+  const all = new URLSearchParams(location.search).get('all') === '1';
   function showStages() {
     const records = progress();
     $('#stageList').replaceChildren(...STAGES.map((entry) => {
-      const open = Boolean(entry.data) && isUnlocked(records, entry.number);
+      const open = Boolean(entry.data) && isUnlocked(records, entry.number, all);
       const record = records[entry.id];
       const card = document.createElement('button');
       card.type = 'button';
@@ -100,7 +102,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
     // 누른 것은 한 번만 전한다
     takeSkill() { const was = pressed; pressed = false; return was; },
     // 화면이 열려 있는 동안에는 시간이 흐르지 않는다
-    get choosing() { return book.open || [home, map, howto, menu].some((screen) => !screen.hidden); },
+    get choosing() { return book.open || [home, map, howto, menu, done].some((screen) => !screen.hidden); },
     banner: showBanner,
     // edge: 화살표가 화면 밖일 때 가장자리 위치 {x, y, angle}, 안이면 null
     sync(state, edge) {
@@ -108,14 +110,9 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
       set($('#progress'), `가게 ${state.owned.length}/${stage.shop.length}`);
       // 지금 올릴 수 있는 강화 수
       set($('#bookButton em'), `${affordable(state, stage) || ''}`);
-      const goal = available(state, stage).sort((a, b) => remaining(state, a) - remaining(state, b))[0];
-      $('#goal').hidden = state.done;
-      if (!goal) { set($('#goalText'), '📒 장부에서 살 것을 찜해요'); $('#goalBar').style.width = '0'; }
-      if (goal) {
-        const left = remaining(state, goal);
-        set($('#goalText'), affordable(state, stage) ? '⬆ 장부에서 강화할 수 있어요!' : `다음: ${goal.name} $${left}`);
-        $('#goalBar').style.width = `${Math.min(100, (state.money / left) * 100)}%`;
-      }
+      const goal = goalView(state, stage);
+      set($('#goalText'), goal.text);
+      $('#goalBar').style.width = `${goal.ratio * 100}%`;
       const { active, cooldown } = state.skill;
       const ready = skillReady(state, stage);
       const chosen = stage.skills[state.skillId];

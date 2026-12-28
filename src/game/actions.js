@@ -4,7 +4,7 @@ import { buyable } from './shop.js';
 import { has } from './stations.js';
 
 export const JOBS = [
-  { role: 'fisher', name: '낚시', icon: '🎣', does: '낚시터에서 잡아 손질기에 넣어요' },
+  { role: 'fisher', name: '낚시', icon: '🎣', does: '낚시터에서 잡아 손질대에 넣어요' },
   { role: 'porter', name: '나르기', icon: '📦', does: '나온 것을 다음 시설과 판매대로 옮겨요' },
   { role: 'lumber', name: '장작', icon: '🌳', does: '나무터에서 장작을 해 화덕에 넣어요', needs: 'wood' },
   { role: 'clerk', name: '구이 팔기', icon: '🐟', does: '구이 판매대에서 손님에게 팔아요' },

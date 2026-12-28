@@ -66,6 +66,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
         }
       }
       return [make('p', { textContent: `찜한 것만 마당에 나타나요 (${s.pins.filter(Boolean).length}/3). 그 칸에 서면 돈을 내요.` }),
+        make('p', { textContent: full ? '3개까지예요. 하나를 [빼기] 하면 다른 것을 찜할 수 있어요.' : '방금 산 칸은 한 번 벗어났다가 다시 서야 돈을 내요.' }),
         ...waiting, head('아직 잠김'), ...locked, head(`산 것 ${owned.length}개`), make('p', { textContent: owned.join(' · ') || '아직 없어요' })];
     },
     staff(s) {
@@ -144,7 +145,7 @@ export function createBook(root, stage, { state, act, look, onLook, notify }) {
     body.scrollTop = top;
   }
 
-  $('#bookButton').addEventListener('click', () => { panel.hidden = false; render(); });
+  $('#bookButton').addEventListener('click', () => { tab = 'shop'; body.scrollTop = 0; panel.hidden = false; render(); });
   $('#bookClose').addEventListener('click', () => { panel.hidden = true; });
   return {
     get open() { return !panel.hidden; },
