@@ -538,7 +538,7 @@ export default {
   '👆 화면을 끌거나, 갈 곳을 톡 누르면 걸어요. 칸에 서면 알아서 일해요.': '👆 Drag the screen or tap where to go. Stand on a tile and you work automatically.',
   '⌨️ PC에서는 방향키·WASD로 걷고, 스페이스로 스킬을 써요.': '⌨️ On PC: arrows or WASD to walk, Space for skills.',
   '📒 장부에서 사고 싶은 것을': '📒 In the Ledger,',
-  '하면 마당에 칸이 생겨요.': 'what you want and its tile appears in the yard.',
+  '하면 마당에 칸이 생겨요.': ' what you want and its tile appears in the yard.',
   '🔱 오른쪽 아래 버튼은 스킬이에요.': '🔱 The bottom-right button is your skill.',
   '⚡ 빨리, 연속으로 팔면 덤을 받아요.': '⚡ Sell fast in a row for bonuses.',
   '🏆 황금 간판을 사고 단체 주문을 내면 완성!': '🏆 Buy the golden sign and fill the group order to finish!',
