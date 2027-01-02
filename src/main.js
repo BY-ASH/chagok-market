@@ -1,3 +1,4 @@
+import { frameDt } from './game/clock.js';
 import { STAGES, stageById } from './data/stages.js';
 import { createState } from './game/state.js';
 import { step } from './game/step.js';
@@ -129,7 +130,7 @@ function start() {
 
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const dt = frameDt(now, last);
     last = now;
     requestAnimationFrame(frame); // 먼저 예약해 두면 한 번 오류가 나도 멈추지 않는다
     tick(dt, walker.read(state.player, stick.read(), dt));
