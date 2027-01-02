@@ -1,3 +1,4 @@
+import { getLang, setLang, translatePage } from './i18n.js';
 import { frameDt } from './game/clock.js';
 import { STAGES, stageById } from './data/stages.js';
 import { createState } from './game/state.js';
@@ -145,3 +146,10 @@ try {
   console.error(error);
   document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;top:40%;left:16px;right:16px;text-align:center">이 기기에서는 3D 화면을 열 수 없어요. 브라우저를 최신 버전으로 바꿔 주세요.</p>');
 }
+
+// 첫 화면의 언어 버튼. 간판(3D)까지 한 번에 바뀌도록 화면을 다시 열어요
+for (const b of document.querySelectorAll('.langs button')) {
+  b.classList.toggle('on', b.dataset.lang === getLang());
+  b.addEventListener('click', () => { if (b.dataset.lang !== getLang()) { setLang(b.dataset.lang); location.reload(); } });
+}
+translatePage();

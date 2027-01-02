@@ -111,3 +111,8 @@ button:disabled { opacity: .5; }
 .skin small { font-size: 11px; color: #8a6a52; }
 #bookButton em { position: absolute; top: -6px; right: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: #e8504a; color: #fff; font-style: normal; font-size: 13px; font-weight: 900; line-height: 24px; }
 #bookButton em:empty { display: none; }
+
+/* 첫 화면 언어 버튼 */
+.langs { display: flex; gap: 8px; margin: -12px 0 14px; }
+.langs button { height: 34px; padding: 0 14px; font-size: 14px; }
+.langs button.on { background: #8fd6bc; color: #fff; border-color: #fff; }
