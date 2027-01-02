@@ -1,4 +1,5 @@
 // 글자와 그림을 그려 만드는 바닥 칸, 말풍선, 숫자 표
+import { t } from '../i18n.js';
 import * as THREE from '../../vendor/three/three.module.js';
 
 let theme = null;
@@ -183,7 +184,7 @@ function text(c, value, x, y, size, color, width) {
   c.font = `bold ${size}px system-ui`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText(value, x, y, width);
+  c.fillText(t(value), x, y, width);
 }
 
 function flat(map, size) {
@@ -311,9 +312,9 @@ export function popup(value, color) {
     c.lineJoin = 'round';
     c.lineWidth = 14;
     c.strokeStyle = '#4a2a14';
-    c.strokeText(value, 192, 50, 360);
+    c.strokeText(t(value), 192, 50, 360);
     c.fillStyle = color;
-    c.fillText(value, 192, 50, 360);
+    c.fillText(t(value), 192, 50, 360);
   }), depthTest: false, transparent: true });
   const result = new THREE.Sprite(material);
   result.scale.set(2.8, 0.7, 1);

@@ -1,4 +1,5 @@
 // 바닥과 마당 둘레의 꾸밈
+import { t } from '../i18n.js';
 import * as THREE from '../../vendor/three/three.module.js';
 import { part, block, merge, solid, painted, mat } from './shapes.js';
 
@@ -185,7 +186,7 @@ function signboard(title, color = 0x8a5a35) {
   c.font = 'bold 86px system-ui';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.fillText(title, 256, 86, 440);
+  c.fillText(t(title), 256, 86, 440);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const board = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.14), [0, 0, 0, 0, 1, 0].map((front) => (front ? new THREE.MeshStandardMaterial({ map }) : mat(color))));

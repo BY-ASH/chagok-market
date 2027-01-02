@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { goalView } from '../game/goal.js';
 import { tip } from '../game/hint.js';
 import { STAGES } from '../data/stages.js';
@@ -39,7 +40,7 @@ export function createHud(root, stage, { settings, progress, onSettings, onResta
     else document.documentElement.requestFullscreen?.().catch(() => {});
   });
   $('#full').hidden = !document.documentElement.requestFullscreen;
-  const restart = () => { if (confirm('처음부터 다시 할까요? 지금 가게는 사라져요.')) onRestart(); };
+  const restart = () => { if (confirm(t('처음부터 다시 할까요? 지금 가게는 사라져요.'))) onRestart(); };
   $('#restart').addEventListener('click', restart);
   $('#again').addEventListener('click', restart);
   $('#keep').addEventListener('click', () => { dismissed = true; done.hidden = true; });
