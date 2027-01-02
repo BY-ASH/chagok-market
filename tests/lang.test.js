@@ -13,7 +13,7 @@ for (const lang of ['en', 'zh']) {
   });
   test(`${lang}: 이름·숫자를 끼워 만든 문장도 번역된다`, () => {
     setLang(lang);
-    for (const s of ['다음: 낚시꾼 $50', '가게 3/14', '생선 가게 2단계 · 빵집', '방아 → 반죽', '  낚시  ']) assert.doesNotMatch(t(s), HANGUL, s);
+    for (const s of ['⭐ 추천 · 대신 낚아 손질대에 놓아요', '1. 생선 가게', '다음: 낚시꾼 $50', '가게 3/14', '생선 가게 2단계 · 빵집', '방아 → 반죽', '  낚시  ']) assert.doesNotMatch(t(s), HANGUL, s);
   });
 }
 test('처음에는 휴대폰 언어를 따르고, 고른 언어가 먼저다', () => {

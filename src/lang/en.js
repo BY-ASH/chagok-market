@@ -1,5 +1,6 @@
 // English 번역표: { '한국어 문장': '번역' }. {} 자리는 숫자·이름이 들어가요(순서를 바꿀 때는 {1} {2}).
 export default {
+  '추천': 'Pick',
   '캐릭터': 'Character',
   '내가 더 많이 들고 빨라져요': 'Carry more and move faster',
   '큰 지게': 'Big A-frame',

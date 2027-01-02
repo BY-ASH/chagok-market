@@ -71,7 +71,7 @@ function find(str, table) {
     const pieces = str.split(cut);
     if (pieces.length > 1) return pieces.map((p) => (p ? find(p, table) : p)).join('');
   }
-  const mark = /^([^가-힣A-Za-z0-9[(]+\s)([\s\S]+)$/.exec(str); // '🐟 구이'처럼 앞에 붙은 그림 글자
+  const mark = /^(\d+\.\s+|[^가-힣A-Za-z0-9[(]+\s)([\s\S]+)$/.exec(str); // '🐟 구이'처럼 앞에 붙은 그림 글자
   if (mark) return mark[1] + find(mark[2], table);
   const count = /^([\s\S]*?\S)(\s+\$?\d[\d/,]*)$/.exec(str); // '낚시꾼 $50'처럼 뒤에 붙은 숫자
   if (count) return find(count[1], table) + count[2];
